@@ -177,6 +177,7 @@ describe('the sum', () => {
     await said('Your device checked every slot. One could still be hidden.');
     expect(sumInk()).toBe('proven');
     expect(inkOf('3.75 NOID')).toBe('proven');
+    screen.getByRole('button', { name: /^3\.75\sNOID\. Show the proof$/ });
   });
 
   test.each<[string, Outcome<AddressResult>, string, string]>([
@@ -193,6 +194,33 @@ describe('the sum', () => {
     expect(sumInk()).toBe('server');
     expect(inkOf('10 NOID')).toBe('server');
     within(row('Shop')).getByText(aside);
+  });
+
+  test('tells of a forgery before a silent server', async () => {
+    keep([A, 'Savings'], [B, 'Shop'], [C, 'Rent']);
+    open(async (address) => (address === A ? fail('server_down') : address === B ? notProven('rejected', 'state_root') : holds(address, 5)));
+    await said('“Shop” and 1 more are not in it. The coin data does not match the state of the block.');
+    cleanup();
+
+    keep([A, 'Savings'], [B, 'Shop']);
+    open(async (address) => (address === A ? fail('server_down') : notProven('rejected', 'state_root')));
+    await said('The server sent a false proof of what “Shop” holds.');
+  });
+
+  test.each([[A, B], [B, A]])('does not hide a forgery behind a failure in the same check: %s', async (forged) => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    keep([A, 'Savings'], [B, 'Shop']);
+    let later = false;
+    const { tip } = open(async (address) => (!later ? holds(address, 5) : address === forged ? notProven('rejected', 'state_root') : fail('server_down')));
+    await said('Your 2 places hold this much NOID.');
+    later = true;
+    vi.advanceTimersByTime(31_000);
+    await act(async () => tip(tipAt(101n)));
+    const name = forged === A ? 'Savings' : 'Shop';
+    await said('The server said your 2 places hold at least this much NOID.');
+    await said(`“${name}” is not in it. The coin data does not match the state of the block.`);
+    within(row(name)).getByText('Its proof is false.');
+    expect([sumInk(), inkOf('5 NOID')]).toEqual(['server', 'server']);
   });
 
   test('is never made of two blocks', async () => {
@@ -218,6 +246,40 @@ describe('the sum', () => {
     open(async (address) => holds(address, 5, 100n), tipAt(112n));
     await said('Your device knows a later block. The server is 12 blocks behind.');
     expect([sumInk(), inkOf('5 NOID')]).toEqual(['server', 'server']);
+  });
+
+  test('is checked again after a tip that came too early, even if no other tip comes', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const settled = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    keep([A, 'Savings']);
+    const { checkAddress, tip } = open(async (address) => holds(address, 5, 100n));
+    await settled(1_000);
+    tip(tipAt(112n));
+    await settled(28_000);
+    expect(checkAddress).toHaveBeenCalledTimes(1);
+    expect([sumInk(), inkOf('5 NOID')]).toEqual(['proven', 'proven']);
+
+    await settled(2_000);
+    expect(checkAddress.mock.calls.length).toBeGreaterThan(1);
+    expect([sumInk(), inkOf('5 NOID')]).toEqual(['server', 'server']);
+    const calls = checkAddress.mock.calls.length;
+    tip(tipAt(113n));
+    cleanup();
+    await settled(60_000);
+    expect(checkAddress).toHaveBeenCalledTimes(calls);
+  });
+
+  test('keeps the focus while it is asked for again, and hands it on', async () => {
+    keep([A, 'Savings']);
+    let answer: (outcome: Outcome<AddressResult>) => void = () => {};
+    const { user } = open(() => new Promise((resolve) => void (answer = resolve)));
+    await act(async () => answer(fail('server_down')));
+    await user.click(button('Ask again'));
+    expect(document.activeElement).toBe(button('Ask again'));
+    await act(async () => answer(holds(A, 5)));
+    await said('Your only place holds this much NOID.');
+    expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull();
+    expect(document.activeElement).toBe(button('All together'));
   });
 
   test('follows new blocks, but not more often than every 30 seconds', async () => {

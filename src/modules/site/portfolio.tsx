@@ -28,7 +28,7 @@ const nameOf = ({ address, note }: Place) => note || shortAddress(address);
 /** The drawn number has no fraction. The exact amount stands among the facts. */
 const wholeNoid = (micro: bigint) => formatCount(micro / MICRO);
 const coinsOf = (answer?: Answer) => (answer?.ok && isVerified(answer) ? answer.value.coins.facts : null);
-/** A later block is known, or the last check failed: what was proven may be over. */
+/** The server is behind a block that is known here, or the last check failed: what was proven may be over. */
 const isStale = ({ lost, behind }: Seen) => lost !== null || behind > 0n;
 /** The server named no coins. Only the whole state could prove that there are none. */
 const isEmpty = (answer?: Answer) => answer?.ok === true && answer.value.coins.reason === 'no_coins_named';
@@ -74,13 +74,19 @@ function sentences(places: readonly Place[], one: boolean, seen: Seen, proven: b
   if (open.every(({ address }) => isEmpty(answers.get(address))) && !known) {
     return { said: `The server says ${who}\n${hold} nothing.`, found: 'Your device cannot prove it\nwithout the whole state.' };
   }
-  const first = open.find(({ address }) => !isEmpty(answers.get(address))) ?? open[0]!;
+  const isLie = ({ address }: Place) => {
+    const answer = answers.get(address);
+    return answer?.ok === true && answer.value.coins.status === 'rejected';
+  };
+  // A false proof is told before anything else that went wrong.
+  const first = open.find(isLie) ?? open.find(({ address }) => !isEmpty(answers.get(address))) ?? open[0]!;
   const answer = answers.get(first.address)!;
-  const lie = answer.ok && answer.value.coins.status === 'rejected';
+  const lie = isLie(first);
   const why = whyNot(answer);
   if (known) {
     const rest = open.length - 1;
-    return { said: atLeast, found: `“${nameOf(first)}”${rest ? ` and ${formatCount(rest)} more are` : ' is'} not in it.\n${why}`, foundInk: lie ? 'proven' : 'device' };
+    const said = seen.lost ? `The server said ${who} ${hold}\nat least this much NOID.` : atLeast;
+    return { said, found: `“${nameOf(first)}”${rest ? ` and ${formatCount(rest)} more are` : ' is'} not in it.\n${why}`, foundInk: lie ? 'proven' : 'device' };
   }
   if (lie) return { said: `The server sent a false proof\nof what “${nameOf(first)}” holds.`, found: why, foundInk: 'proven' };
   return { said: `Nobody has proven yet\nwhat ${who} ${hold}.`, saidInk: 'grey', found: why };
@@ -113,7 +119,7 @@ function view(places: readonly Place[], one: boolean, seen: Seen, now: bigint): 
   // The number fills with black while the addresses are checked. What is still open after that leaves all of it olive.
   return {
     ...sentences(places, one, seen, proven, total),
-    big: { number, label: number ? `${number} NOID` : 'The amount is not known', proven, share: waits ? done.length / list.length : 0 },
+    big: { number, label: number ? formatNoid(total) : 'The amount is not known', proven, share: waits ? done.length / list.length : 0 },
     stale,
     facts,
     proof: last ? {
@@ -215,7 +221,9 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
     ink: all.big?.proven && !stale ? 'proven' : 'server',
     cells: [{ text: formatMany(watch.length, 'address', 'addresses'), ink: 'grey' }, slots ? formatMany(slots, 'slot') : '', ''],
   };
-  const missing = !seen.checking && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
+  // It stays while the addresses are asked again, and the focus with it.
+  const asked = watch.every(({ address }) => seen.answers.has(address));
+  const missing = asked && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
   const kept = [
     [watch.length, 'address', 'addresses'], [lists.contracts.length, 'contract', 'contracts'], [lists.receipts.length, 'receipt', 'receipts'],
   ] as const;
@@ -237,7 +245,7 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
             before: (
               <div className="tools">
                 <h2>Places</h2>
-                {missing && <Action label="Ask again" run={places.again} />}
+                {missing && <AskAgain run={places.again} busy={seen.checking} />}
                 <ProofAction />
               </div>
             ),
@@ -258,6 +266,14 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
       />
     </>
   );
+}
+
+function AskAgain({ run, busy }: { run: () => unknown; busy: boolean }) {
+  // It goes away once everything is answered. This runs while it is still on the page, so its focus can be handed on.
+  useLayoutEffect(() => () => {
+    if (document.activeElement?.id === 'ask-again') document.getElementById(`row-${ALL}`)?.focus({ preventScroll: true });
+  }, []);
+  return <Action id="ask-again" label="Ask again" run={run} aria-disabled={busy} />;
 }
 
 function Add({ store }: Pick<ScreenProps, 'store'>) {

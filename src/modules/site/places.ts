@@ -15,7 +15,7 @@ export interface Seen {
   /** An address without an entry has not been checked yet. */
   answers: Answers;
   checking: boolean;
-  /** Why the last check of something known before brought nothing new. Then `answers` are from before it. */
+  /** Why the last check brought nothing new about something known before. Then some or all `answers` are from before it. */
   lost: FailureCode | null;
   /** How many blocks the server is behind the last block that is verified on this device. */
   behind: bigint;
@@ -42,12 +42,18 @@ export function createPlaces(engine: Pick<Engine, 'checkAddress'>) {
   let known = -1n;
   let running = false;
   let next = 0;
+  /** A tip came too early for a check. */
+  let due = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
 
   const change = (more: Partial<Seen>) => {
     seen = { ...seen, ...more };
     for (const listener of listeners) listener();
   };
+
+  const keepsSum = (answers: Answers) =>
+    atOneBlock(seen.answers, addresses) && ![...answers.values()].some((answer) => answer.ok && !isVerified(answer));
 
   /** `all`: also what is known already. */
   const run = async (all: boolean) => {
@@ -68,6 +74,8 @@ export function createPlaces(engine: Pick<Engine, 'checkAddress'>) {
     if (address === undefined) return;
 
     running = true;
+    due = false;
+    clearTimeout(timer);
     const start = performance.now();
     change({ checking: true });
     while (address !== undefined) {
@@ -79,8 +87,8 @@ export function createPlaces(engine: Pick<Engine, 'checkAddress'>) {
       // What failed is not asked for again in this run.
       asked.set(address, outcome.ok ? (asked.get(address) ?? 0) + 1 : ATTEMPTS);
       for (const gone of answers.keys()) if (!addresses.includes(gone)) answers.delete(gone);
-      // A sum that is proven stays on the page until the next one is.
-      if (!atOneBlock(seen.answers, addresses)) change({ answers: new Map(answers) });
+      // A sum that is proven stays on the page until the next one is, but it never covers up an answer that proves nothing.
+      if (!keepsSum(answers)) change({ answers: new Map(answers) });
       address = listeners.size > 0 ? pick() : undefined;
     }
     running = false;
@@ -88,11 +96,20 @@ export function createPlaces(engine: Pick<Engine, 'checkAddress'>) {
     next = end + Math.max(LEAST_WAIT, DURATIONS * (end - start));
     const height = newest(answers)?.height;
     change({
-      answers: lost && atOneBlock(seen.answers, addresses) ? seen.answers : answers,
+      answers: lost && keepsSum(answers) ? seen.answers : answers,
       checking: false,
       lost,
       behind: height !== undefined && known > height ? known - height : 0n,
     });
+  };
+
+  // Checks again after a tip when the time has come, and otherwise sets the clock: the next tip may never come.
+  const proceed = () => {
+    clearTimeout(timer);
+    if (!due || listeners.size === 0) return;
+    const wait = next - performance.now();
+    if (wait > 0) timer = setTimeout(proceed, wait);
+    else void run(true);
   };
 
   return {
@@ -100,7 +117,11 @@ export function createPlaces(engine: Pick<Engine, 'checkAddress'>) {
     subscribe(listener: () => void) {
       listeners.add(listener);
       void run(false);
-      return () => void listeners.delete(listener);
+      proceed();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) clearTimeout(timer);
+      };
     },
     watch(list: readonly string[]) {
       addresses = list;
@@ -112,7 +133,10 @@ export function createPlaces(engine: Pick<Engine, 'checkAddress'>) {
     /** A block that is verified here. It is also the sign that the server answers. */
     tip({ block }: TipResult) {
       known = block.block?.height ?? known;
-      if (performance.now() >= next) void run(true);
+      // A check that is under way looks at `known` by itself.
+      if (running) return;
+      due = true;
+      proceed();
     },
     again: () => run(true),
   };
