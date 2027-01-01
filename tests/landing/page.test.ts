@@ -27,10 +27,10 @@ describe('the words of the landing page', () => {
     expect(text('h1')).toBe('Lie to me.');
   });
 
-  test('links lead to the app, and only to screens that have real data', () => {
+  test('links lead to the app, and only to screens that exist', () => {
     const own = [...page.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '').filter((href) => !href.startsWith('https://'));
     expect(own).toContain('/app/');
-    for (const href of own) expect(href).toMatch(/^(\/app\/(#(portfolio|receipts|contract|developers|lab))?|#|#sheet)$/);
+    for (const href of own) expect(href).toMatch(/^(\/app\/(#portfolio)?|#|#sheet)$/);
     for (const form of page.querySelectorAll('form')) expect(form.getAttribute('action')).toBe('/app/');
   });
 

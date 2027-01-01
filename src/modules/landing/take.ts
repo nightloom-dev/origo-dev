@@ -20,6 +20,7 @@ export class Take {
   dye = 1;                                                 // the share of ink on the screen: a jump takes it away and gives it back
   idle = 0;                                                // how long the hand had rested before this push
   private gone = 0;                                        // how far the jump is
+  private ink = 1;                                         // the share of ink when it began
   private pace = 0;
   private rush = 0;                                        // a hand that pushes on: up to where the scene hurries,
   private haste = 0;                                       // and how much it does so now
@@ -35,7 +36,8 @@ export class Take {
     const { here, goal } = this;
     if (to === goal) return;
     [this.came, this.rush, this.goal] = [Math.sign(to - goal), here, to];
-    if (!this.leap && !calm() && (soon || Math.abs(to - here) > 2.3)) [this.leap, this.gone, this.pace] = ['out', 0, 0];
+    // A screen that still takes its ink can be left at once too: it gives back what it has got so far.
+    if (this.leap !== 'out' && !calm() && (soon || Math.abs(to - here) > 2.3)) [this.leap, this.gone, this.pace, this.ink] = ['out', 0, 0, this.dye];
     this.begin(!here && !goal);
   }
   /** One push of a hand. */
@@ -97,7 +99,7 @@ export class Take {
   private jump(dt: number, sure: boolean) {                // a long way is not played: this screen gives its ink back, the other takes it
     this.gone += dt / (this.leap === 'out' ? 240 : 680);
     if (this.leap === 'out' && this.gone >= 1 && sure) [this.leap, this.gone, this.here] = ['in', 0, this.goal];
-    this.dye = this.leap === 'out' ? 1 - SWELL(this.gone) : SWELL(this.gone);
+    this.dye = this.leap === 'out' ? this.ink * (1 - SWELL(this.gone)) : SWELL(this.gone);
     if (this.leap === 'in' && this.gone >= 1) this.leap = '';
   }
 }
