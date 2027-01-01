@@ -4,14 +4,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use axum::body::{Body, Bytes, to_bytes};
-use axum::http::{HeaderMap, Request, StatusCode};
+mod common;
+
+use axum::body::{Body, Bytes};
+use axum::http::{HeaderMap, Method, StatusCode};
 use axum::{Json, Router};
-use hyper_util::client::legacy::Client;
-use hyper_util::rt::TokioExecutor;
+use common::{send, serve};
 use relay::{Node, router};
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
 
 const TIP: u64 = 5000;
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
@@ -58,13 +58,6 @@ fn result(method: &str, param: &Value) -> Value {
     }
 }
 
-async fn serve(app: Router) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    format!("http://{address}")
-}
-
 async fn start() -> (String, Arc<Fake>) {
     let fake = Arc::new(Fake::default());
     let node = fake.clone();
@@ -89,11 +82,7 @@ async fn start() -> (String, Arc<Fake>) {
 }
 
 async fn get(url: String) -> (StatusCode, HeaderMap, Bytes) {
-    let client = Client::builder(TokioExecutor::new()).build_http::<Body>();
-    let request = Request::get(url).body(Body::empty()).unwrap();
-    let (parts, body) = client.request(request).await.unwrap().into_parts();
-    let body = to_bytes(Body::new(body), usize::MAX).await.unwrap();
-    (parts.status, parts.headers, body)
+    send(Method::GET, &url, Body::empty()).await
 }
 
 fn asked(fake: &Fake) -> usize {
