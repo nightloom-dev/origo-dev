@@ -14,7 +14,7 @@ export class RelayFailure extends Error {
   }
 }
 
-const HEADER_BYTES = 212;
+export const HEADER_BYTES = 212;
 const HEADERS_PER_REQUEST = 4096n;
 const RETRIES = 3;
 /** A server cannot make a person wait longer than this before one retry. */
@@ -24,6 +24,26 @@ export interface Tip {
   height: bigint;
   hash: string;
   logSlots: number;
+}
+
+/** The same `fetch` that also counts the bytes of the bodies as they arrive. */
+export function metered(fetch: Fetch): { fetch: Fetch; received: () => number } {
+  let bytes = 0;
+  const count = () =>
+    new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+      transform(chunk, controller) {
+        bytes += chunk.length;
+        controller.enqueue(chunk);
+      },
+    });
+  return {
+    fetch: async (path) => {
+      const response = await fetch(path);
+      const { status, headers } = response;
+      return new Response(response.body?.pipeThrough(count()) ?? null, { status, headers });
+    },
+    received: () => bytes,
+  };
 }
 
 async function get<T>(fetch: Fetch, path: string, read: (response: Response) => Promise<T>): Promise<T> {

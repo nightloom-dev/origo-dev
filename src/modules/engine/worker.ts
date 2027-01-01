@@ -1,5 +1,6 @@
 // The Web Worker: runs the engine off the main thread, so a long check does not freeze the page.
 import { createEngine } from './engine';
+import type { TipStage } from '../../contracts';
 import type { Call, Reply } from './index';
 
 const engine = createEngine(
@@ -14,6 +15,8 @@ const engine = createEngine(
 
 self.onmessage = async ({ data }: MessageEvent<Call>) => {
   const method = engine[data.method] as (...args: unknown[]) => Promise<unknown>;
-  const reply: Reply = { id: data.id, outcome: await method(...data.args) };
-  self.postMessage(reply);
+  const send = (reply: Reply) => self.postMessage(reply);
+  const onStage = (stage: TipStage) => send({ id: data.id, stage });
+  const args = data.method === 'checkTip' ? [onStage] : data.args;
+  send({ id: data.id, outcome: await method(...args) });
 };

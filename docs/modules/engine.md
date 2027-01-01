@@ -21,6 +21,12 @@ src/contracts, src/core.
 
 - `createEngine` takes what it needs from outside (module bytes, `fetch`), so tests run without a worker.
 - The chain of the last tip is kept and reused for every address at that tip: checking headers costs about 4 ms each.
+  `TipChains` in `tip.ts` owns it: checks that run together share one chain, a new tip or a failure lets it go, and it is
+  forgotten when its last user is done. Call the core only inside `use`, with the core it passes.
+- A core that failed once fails on every later call. Its chains are dropped with it, and `forget` in `tip.ts` lets a chain go
+  without hiding the first error.
+- `checkTip` reports a stage only when it ran: with a chain that is ready only `tip` comes. Its cost is the request for the
+  tip plus the cost of the chain, measured when the chain was checked. Bytes are those of the bodies after decompression.
 - A failure of the server is `ok: false`, never a verdict. Addresses never go to the console.
 - A contract is readable without a server: when the server fails, `checkDocument` returns the verdict of the contract with
   `coins: null`. `trust` of a contract is the trust of its coins, or `null`.
