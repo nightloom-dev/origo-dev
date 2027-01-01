@@ -1,0 +1,4 @@
+/* The field for a number of one's own, in one line with the actions. */
+.inline { flex: 1; max-width: 40%; }
+@media (max-width: 959px) { .inline { max-width: none; } }
+@media (max-width: 699px) { .inline { flex-basis: 100%; } }
