@@ -22,3 +22,7 @@ contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`.
 - `noid_tx` already has the parser of the 699-byte contract (`ObjectOpening`).
 - The layout of a payment receipt is in `noid_chain/src/consensus/receipt.rs` upstream; read it by hand, without `bincode`.
 - Check every length before reserving memory for it.
+- The wallet shares a contract as JSON: `{"format": "parano1d-contract", "version": 1, "name", "opening_hex", "proof"}`. The 699 bytes
+  are in `opening_hex`. A raw 699-byte file and its hex text are accepted too.
+- A payment receipt leaves the wallet as hex text; the same bytes as a binary file are accepted too.
+- Token, trade and NFT receipts are out of scope: `unverified` with `not_supported_here`, never `rejected`.

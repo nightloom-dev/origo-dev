@@ -3,7 +3,7 @@
 - Owner: artem (see OWNERS)
 - Paths: `crates/relay/`, `deploy/`
 - Contracts: `contracts/relay-http.md`
-- Related ADRs: none yet: HTTP crates need one
+- Related ADRs: ADR-0008
 
 ## Purpose
 
