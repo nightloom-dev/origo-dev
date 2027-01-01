@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import type { AddressResult, DocumentResult, Engine, FailureCode, Outcome } from '../../contracts';
-import { VerdictCard, formatNoid } from '../../ui';
+import { VerdictCard, formatNoid, useNow } from '../../ui';
 
 // None of these says anything about the data: nothing was checked.
 const FAILURE_TEXT: Record<FailureCode, string> = {
@@ -20,17 +20,6 @@ function Pending({ outcome }: { outcome: Outcome<unknown> | null }) {
       <p>Nothing was checked. Send it again to retry.</p>
     </section>
   );
-}
-
-/** Seconds since the Unix epoch. It moves on, so the age of a block on an open page stays true. */
-function useNow(): bigint {
-  const read = () => BigInt(Math.floor(Date.now() / 1000));
-  const [now, setNow] = useState(read);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(read()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 /** Checks the coins of an address once. Mount it again to check again. */

@@ -11,7 +11,7 @@ Components shared by all screens: the verdict, the block with its age, caveats, 
 
 ## Public API
 
-`VerdictCard`, `formatNoid`.
+`VerdictCard`, `formatNoid`, `useNow` (the current time for the age of a block; it moves on while the page is open).
 
 ## Depends on
 
