@@ -2,6 +2,7 @@
 
 use contracts::{BlockRef, Checkpoint, Reason, Verdict, VerifiedBlock};
 
+pub mod checkpoint;
 mod slots;
 
 pub use noid_poseidon2b::primitives::Address;
