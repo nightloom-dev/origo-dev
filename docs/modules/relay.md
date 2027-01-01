@@ -13,6 +13,8 @@ Lets a browser read a node that listens on `127.0.0.1` only.
 
 HTTP paths of the contract.
 
+Settings from the environment: `RELAY_LISTEN` (`127.0.0.1:8787`), `RELAY_NODE` (`http://127.0.0.1:9601`).
+
 ## Depends on
 
 contracts for the JSON of a slot proof.
