@@ -5,8 +5,10 @@ network, files or clock. You bring the bytes, it gives a verdict.
 
 Works in Node.js 20+ and in browsers, with or without a bundler (ESM).
 
-> Work in progress. This build trusts no checkpoint publisher yet, so no header chain is verified. Voting recovery
-> files are not read yet: the answer is `unverified` with the reason `not_implemented`.
+> Work in progress. This build trusts no checkpoint publisher yet, so no header chain is verified. A voting recovery
+> file is searched for the contracts inside it. Exactly one distinct contract, a time-locked vault with a deadline, gives
+> `well_formed` with the reason `no_verified_block`. None, several different ones or another contract give `unverified`
+> with `unsupported_version`, and a file above 4 MiB gives `unverified` with `too_large`.
 
 ```js
 import { loadCore } from 'origo-sdk';
