@@ -40,6 +40,10 @@ src/contracts, src/ui.
 - A vault file (`vaultfile.ts`) holds what the storage holds, under a password: PBKDF2 and AES-GCM of the browser. Opening one
   only adds to what is here. It goes through `store.keep`, so the same checks as for any other data apply.
 - Frozen proof is `proof.tsx`. The names of places are the words of the author of the file, and the screen says so.
+- Lie lab is `lab.tsx`, its words are `lies.ts`. Every lie goes through `Engine.playLie`, the number of the reader too. The sentence and
+  the reason follow the verdict that comes back: an unexpected reason gets a sentence that claims less, and a false number that was
+  let through is called a fault of Origo. `played = null` says why there is nothing to compare with. The list has the one server
+  this page can ask.
 - A new screen takes `ScreenProps` and goes into `SCREENS` in `index.tsx`, unless a dropped file opens it. `Plain` holds the screens that do not use `Sheet` yet.
 - A file opens its own screen and lives in memory until the page is closed: the receipt of a payment on `#receipts`; a
   contract, its receipt and the recovery details of a vote on `#contract`; a frozen proof on `#proof`; a vault file on

@@ -7,13 +7,18 @@ import { AddressScreen } from './address';
 import { createChain, type Live } from './chain';
 import { CheckScreen } from './check';
 import { FAILURE_TEXT } from './failure';
+import { LabScreen } from './lab';
 import { PortfolioScreen } from './portfolio';
 import { ProofScreen, type Opened } from './proof';
 import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
 import { Plain } from './screens';
 import { isVault } from './vaultfile';
 
-const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live }>>> = { check: CheckScreen, address: AddressScreen };
+const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live }>>> = {
+  check: CheckScreen,
+  address: AddressScreen,
+  lab: LabScreen,
+};
 
 const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or drop it on the page. It is read on this device.' };
 
