@@ -60,37 +60,50 @@ pub fn verify_payment_receipt(file: &[u8], block: Option<&VerifiedBlock>) -> Ver
         Err(Reason::NotSupportedHere) => return Verdict::unverified(Reason::NotSupportedHere),
         Err(reason) => return Verdict::rejected(reason),
     };
-    let mut checked = vec![Check::DocumentForm, Check::Inclusion];
-    let untied = |reason, checked: &[Check], facts| {
-        Verdict::well_formed(
-            reason,
-            checked,
-            &[Caveat::MayBeSpent, Caveat::MainChainNotChecked],
-            facts,
-        )
+    let named = block.map(VerifiedBlock::header).is_some_and(|header| {
+        header.block.height == facts.claimed_height
+            && header.tx_root == claimed_root
+            && header.block.time == facts.claimed_time
+    });
+    tie(
+        block,
+        named,
+        &[Check::DocumentForm, Check::Inclusion],
+        &[],
+        facts,
+    )
+}
+
+/// The verdict of a receipt that holds together by itself: `verified` if `block` is the one it names (`named`).
+/// `unchecked` is what stays unproven in either case.
+pub(crate) fn tie<T>(
+    block: Option<&VerifiedBlock>,
+    named: bool,
+    checked: &[Check],
+    unchecked: &[Caveat],
+    facts: T,
+) -> Verdict<T> {
+    let mut caveats = vec![Caveat::MayBeSpent];
+    caveats.extend(unchecked);
+    let untied = |reason, mut caveats: Vec<Caveat>, facts| {
+        caveats.push(Caveat::MainChainNotChecked);
+        Verdict::well_formed(reason, checked, &caveats, facts)
     };
     let Some(block) = block else {
-        return untied(Reason::NoVerifiedBlock, &checked, facts);
+        return untied(Reason::NoVerifiedBlock, caveats, facts);
     };
-    let header = block.header();
-    if header.block.height != facts.claimed_height
-        || header.tx_root != claimed_root
-        || header.block.time != facts.claimed_time
-    {
+    if !named {
         // Not a forgery by itself: the receipt may come from a branch that lost.
-        return untied(Reason::BlockMismatch, &checked, facts);
+        return untied(Reason::BlockMismatch, caveats, facts);
     }
-    checked.push(Check::MainChain);
-    let shallow = header.confirmations < CONSENSUS_FINALITY_DEPTH;
-    let trusted = matches!(block.trust(), Trust::Checkpoint { .. });
-    let caveats: Vec<_> = [
-        Some(Caveat::MayBeSpent),
-        shallow.then_some(Caveat::BlockNotFinal),
-        trusted.then_some(Caveat::TrustsCheckpoint),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
+    let header = block.header();
+    if header.confirmations < CONSENSUS_FINALITY_DEPTH {
+        caveats.push(Caveat::BlockNotFinal);
+    }
+    if matches!(block.trust(), Trust::Checkpoint { .. }) {
+        caveats.push(Caveat::TrustsCheckpoint);
+    }
+    let checked = [checked, &[Check::MainChain]].concat();
     Verdict::verified(header.block, &checked, &caveats, facts)
 }
 
@@ -110,10 +123,7 @@ fn check(file: &[u8]) -> Result<(PaymentFacts, Hash32), Reason> {
     }
     let tx_index = u16::from_le_bytes(input.array()?);
     let tx_count = u16::from_le_bytes(input.array()?);
-    let mut path = [[0; 32]; TX_TREE_DEPTH];
-    for sibling in &mut path {
-        *sibling = input.array()?;
-    }
+    let path = input.path()?;
     let claimed_root = input.array()?;
     let claimed_height = input.u64()?;
 
@@ -197,17 +207,26 @@ fn summary_of(pages: &[TxPage], tx_id: [u8; 32], fee: u64) -> Vec<u8> {
 }
 
 /// What is left of a file being read. Running out of bytes is `malformed`; nothing is allocated from a length.
-struct Input<'a>(&'a [u8]);
+pub(crate) struct Input<'a>(pub(crate) &'a [u8]);
 
 impl<'a> Input<'a> {
-    fn take(&mut self, len: usize) -> Result<&'a [u8], Reason> {
+    pub(crate) fn take(&mut self, len: usize) -> Result<&'a [u8], Reason> {
         let (head, tail) = self.0.split_at_checked(len).ok_or(Reason::Malformed)?;
         self.0 = tail;
         Ok(head)
     }
 
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], Reason> {
+    pub(crate) fn array<const N: usize>(&mut self) -> Result<[u8; N], Reason> {
         self.take(N)?.try_into().map_err(|_| Reason::Malformed)
+    }
+
+    /// The siblings of one leaf of the transaction tree.
+    pub(crate) fn path(&mut self) -> Result<[[u8; 32]; TX_TREE_DEPTH], Reason> {
+        let mut path = [[0; 32]; TX_TREE_DEPTH];
+        for sibling in &mut path {
+            *sibling = self.array()?;
+        }
+        Ok(path)
     }
 
     fn u64(&mut self) -> Result<u64, Reason> {

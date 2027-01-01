@@ -53,7 +53,12 @@ fn opening(file: &[u8]) -> Result<ObjectOpening, Reason> {
             .ok_or(Reason::Malformed)?;
         bytes = hex::decode(digits).map_err(|_| Reason::Malformed)?;
     }
-    ObjectOpening::from_bytes(&bytes).map_err(|error| match error {
+    parse_opening(&bytes)
+}
+
+/// The 699 bytes themselves.
+pub(crate) fn parse_opening(bytes: &[u8]) -> Result<ObjectOpening, Reason> {
+    ObjectOpening::from_bytes(bytes).map_err(|error| match error {
         ObjectError::Version => Reason::UnsupportedVersion,
         _ => Reason::Malformed,
     })
@@ -74,7 +79,7 @@ pub fn decode_contract(file: &[u8]) -> Verdict<ContractFacts> {
     }
 }
 
-fn facts(opening: &ObjectOpening) -> ContractFacts {
+pub(crate) fn facts(opening: &ObjectOpening) -> ContractFacts {
     let mut parties = Vec::new();
     for party in [
         opening.claim_authority,
