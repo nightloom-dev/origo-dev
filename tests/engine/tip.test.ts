@@ -56,44 +56,73 @@ function relay(height = 5010) {
   return { state, requests, fetch, hold };
 }
 
-/** Every block is one minute older than the next one, and block 5010 is from `NOW`. */
+/**
+ * A module that can be started again. As in the real one, an instance that failed once fails on every later call, and a
+ * new instance knows no chain of the old one. Every block is one minute older than the next one, and block 5010 is from `NOW`.
+ */
 function core() {
-  const kept = new Map<number, bigint>();
-  const options = { rejected: false, otherBranch: false, slotsFail: false, chainFails: false };
+  const options = { rejected: false, otherBranch: false, slotsFail: false, chainFails: false, documentFails: false, addressFails: false };
+  /** `kept` are the chains of the running instance, `unknown` the numbers it was asked about but does not keep. */
+  const module = { kept: new Map<number, bigint>(), unknown: [] as number[], starts: 0 };
   let next = 1;
   const verifyHeaderChain = vi.fn((_: Checkpoint, headers: Uint8Array): ChainResult => {
-    if (options.chainFails) throw new WebAssembly.RuntimeError('unreachable');
     const height = new DataView(headers.buffer).getBigUint64(headers.length - HEADER_BYTES);
     const block = { height, hash: hashOf(height, options.otherBranch ? 'b' : 'a'), time: NOW - (5010n - height) * 60n };
     const common = { checked: [], notChecked: [] };
     if (options.rejected) {
       return { verdict: { ...common, status: 'rejected', reason: 'proof_of_work', block: null, facts: null }, chain: null, trust: null };
     }
-    kept.set(next, height);
+    module.kept.set(next, height);
     return {
       verdict: { ...common, status: 'verified', reason: null, block, facts: block },
       chain: next++,
       trust: { kind: 'checkpoint', publisher: 'test', publishedAt: NOW, height: 5000n },
     };
   });
-  const stand = {
-    verifyHeaderChain,
-    forgetChain: (chain: number) => void kept.delete(chain),
-    verifySlots(at: BlockAt, address: string, proof: SlotProof) {
-      if (at.chain === 0) return { status: 'unverified' };
-      if (options.slotsFail) throw new WebAssembly.RuntimeError('unreachable');
-      // A forgotten chain or a chain of another tip has no such block.
-      const status = kept.get(at.chain) === proof.height ? 'verified' : 'unverified';
-      return { status, reason: null, block: null, checked: [], notChecked: [], facts: { address, total: 0n, coins: [] } };
-    },
-  } as unknown as Core;
-  return { stand, kept, options, verifyHeaderChain };
+  const load = async () => {
+    module.starts++;
+    const kept = (module.kept = new Map());
+    let dead = false;
+    const enter = (failure?: keyof typeof options) => {
+      if (dead) throw new WebAssembly.RuntimeError('called after a failure');
+      if (!failure || !options[failure]) return;
+      dead = true;
+      throw new WebAssembly.RuntimeError(failure);
+    };
+    const find = (chain: number) => {
+      if (!kept.has(chain)) module.unknown.push(chain);
+      return kept.get(chain);
+    };
+    return {
+      verifyHeaderChain(checkpoint: Checkpoint, headers: Uint8Array) {
+        enter('chainFails');
+        return verifyHeaderChain(checkpoint, headers);
+      },
+      forgetChain(chain: number) {
+        enter();
+        find(chain);
+        kept.delete(chain);
+      },
+      detectDocument() {
+        enter('documentFails');
+        return 'unknown';
+      },
+      verifySlots(at: BlockAt, address: string, proof: SlotProof) {
+        enter(at.chain === 0 ? 'addressFails' : 'slotsFail');
+        if (at.chain === 0) return { status: 'unverified' };
+        // A forgotten chain or a chain of another tip has no such block.
+        const status = find(at.chain) === proof.height ? 'verified' : 'unverified';
+        return { status, reason: null, block: null, checked: [], notChecked: [], facts: { address, total: 0n, coins: [] } };
+      },
+    } as unknown as Core;
+  };
+  return Object.assign(module, { load, options, verifyHeaderChain });
 }
 
 function setup(height?: number) {
   const server = relay(height);
   const module = core();
-  const engine = createEngine(async () => new ArrayBuffer(8), server.fetch, async () => module.stand);
+  const engine = createEngine(async () => new ArrayBuffer(8), server.fetch, module.load);
   return { server, module, engine };
 }
 
@@ -187,7 +216,7 @@ describe('the cost', () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       return server.fetch(path);
     };
-    const engine = createEngine(async () => new ArrayBuffer(8), slow, async () => module.stand);
+    const engine = createEngine(async () => new ArrayBuffer(8), slow, module.load);
     module.verifyHeaderChain.mockImplementationOnce((...args) => {
       vi.advanceTimersByTime(184);
       return module.verifyHeaderChain(...args);
@@ -265,13 +294,46 @@ describe('the chain of the last tip', () => {
     expect(await engine.checkTip()).toMatchObject({ ok: true });
   });
 
-  test.each(['slotsFail', 'chainFails'] as const)('is not left behind by a core that fails: %s', async (failure) => {
+  test.each(['slotsFail', 'chainFails'] as const)('is not given to the next core when its own fails: %s', async (failure) => {
     const { engine, module } = setup();
     module.options[failure] = true;
-    expect(await engine.checkAddress('o1first')).toMatchObject({ ok: false, code: 'core_failed' });
-    expect(module.kept.size).toBe(0);
+    // The first error is told, not one of the clean-up after it.
+    const detail = expect.stringContaining(failure) as string;
+    expect(await engine.checkAddress('o1first')).toEqual({ ok: false, code: 'core_failed', detail });
     module.options[failure] = false;
     expect(await engine.checkAddress('o1first')).toMatchObject(verifiedCoins);
+    expect(module).toMatchObject({ starts: 2, unknown: [] });
+  });
+
+  test.each([
+    ['documentFails', (engine: Engine) => engine.checkDocument(new Uint8Array(1))],
+    ['addressFails', (engine: Engine) => engine.checkAddress('o1first')],
+  ] as const)('goes with a core that fails while nobody uses the chain: %s', async (failure, check) => {
+    const { engine, module } = setup();
+    await engine.checkTip();
+    module.options[failure] = true;
+    const detail = expect.stringContaining(failure) as string;
+    expect(await check(engine)).toEqual({ ok: false, code: 'core_failed', detail });
+    module.options[failure] = false;
+    expect(await engine.checkAddress('o1first')).toMatchObject(verifiedCoins);
+    expect(module.verifyHeaderChain).toHaveBeenCalledTimes(2);
+    expect(module).toMatchObject({ starts: 2, unknown: [] });
+  });
+
+  test('still gives the newest block when the core fails on an address that shares it', async () => {
+    const { engine, module, server } = setup();
+    module.options.slotsFail = true;
+    const release = server.hold('/v1/headers');
+    const address = engine.checkAddress('o1first');
+    await vi.waitFor(() => expect(server.requests.at(-1)).toContain('/v1/headers'));
+    const stages: TipStage[] = [];
+    const tip = engine.checkTip((stage) => stages.push(stage));
+    await vi.waitFor(() => expect(stages).toContain('checkpoint'));
+    release();
+    expect(await Promise.all([address, tip])).toMatchObject([
+      { ok: false, code: 'core_failed' },
+      { ok: true, value: { block: { status: 'verified' } } },
+    ]);
   });
 });
 

@@ -19,6 +19,18 @@ export function newestEntry(checkpoint: Checkpoint, tip: bigint): bigint {
   return entry.height;
 }
 
+/**
+ * Lets a chain go. A module that failed fails on every later call, this one too: its chains go away together with it, and
+ * the failure must hide neither the first error nor a result that is ready.
+ */
+export function forget(core: Core, chain: number): void {
+  try {
+    core.forgetChain(chain);
+  } catch {
+    // Nothing is left to free.
+  }
+}
+
 type OnStage = (stage: TipStage) => void;
 
 interface TipChain {
@@ -74,18 +86,17 @@ export class TipChains {
     }
   }
 
-  /** Lets the kept chain go, for a module that is not used any more. */
+  /** Stops keeping the chain of a module that failed. The module is not called: its memory goes away as a whole. */
   drop(): void {
-    const held = this.last;
-    if (!held) return;
-    this.leave(held);
-    this.forgetUnused(held);
+    this.last = undefined;
   }
 
   private start(tip: Tip): Held {
-    this.drop();
+    const old = this.last;
     const held: Omit<Held, 'loading'> = { tip, users: 0, finished: [], listeners: [] };
-    return (this.last = Object.assign(held, { loading: this.load(held) }));
+    this.last = Object.assign(held, { loading: this.load(held) });
+    if (old) this.forgetUnused(old);
+    return this.last;
   }
 
   private async load(held: Omit<Held, 'loading'>): Promise<TipChain> {
@@ -113,8 +124,9 @@ export class TipChains {
   }
 
   private forgetUnused(held: Held): void {
-    const chain = held.loaded?.result.chain ?? null;
-    if (held.users === 0 && held !== this.last && chain !== null) held.loaded?.core.forgetChain(chain);
+    if (!held.loaded || held.users > 0 || held === this.last) return;
+    const { core, result } = held.loaded;
+    if (result.chain !== null) forget(core, result.chain);
   }
 }
 

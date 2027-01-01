@@ -3,7 +3,7 @@
 import type { AddressResult, BlockAt, Checkpoint, Core, DocumentResult, Trust, Verdict } from '../../contracts';
 import { checkCoins } from './address';
 import { type Fetch, RelayFailure, getCheckpoint, getHeaders, getTip } from './relay';
-import { type TipChains, contextStart, newestEntry } from './tip';
+import { type TipChains, contextStart, forget, newestEntry } from './tip';
 
 /** With this many blocks after it a block is final. The core counts them up to the end of the range. */
 const FINALITY_DEPTH = 18n;
@@ -44,7 +44,7 @@ async function checkReceipt<T extends { claimedHeight: bigint }>(
   try {
     return { verdict: verify(loaded, { chain, height }), trust };
   } finally {
-    loaded.forgetChain(chain);
+    forget(loaded, chain);
   }
 }
 
