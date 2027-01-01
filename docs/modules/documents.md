@@ -15,7 +15,7 @@ Reads payment receipts, contract files, voting recovery files and contract recei
 
 ## Depends on
 
-contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`; `hex` and `serde_json` for the text forms of a file.
+contracts; vendored `noid_tx`, `noid_chain`; `hex` and `serde_json` for the text forms of a file. Tests also use vendored `noid_poseidon2b`.
 
 ## Notes for the worker
 
