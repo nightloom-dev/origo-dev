@@ -1,5 +1,5 @@
 // Lie to your device: four ways to cheat an ordinary client, and below, who tells the truth at this moment.
-import { useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Lie, LieResult, Outcome } from '../../contracts';
 import { Action, Choice, Field, ProofAction, Sheet, formatCount, formatMany, formatTook, readInput, useNow, type ScreenProps, type SheetRow } from '../../ui';
 import { calm } from '../../ui/motion';
@@ -176,20 +176,15 @@ function GiveForm({ need, give, focus }: { need: Need; give: (more: Partial<Thin
   const picker = useRef<HTMLInputElement>(null);
   const [hint, thin] = HINTS[need];
 
-  const write = (next: string) => {
-    const secret = readInput(next).kind === 'secret';
-    setText(secret ? '' : next);
+  /** Whether it was a secret. Then the field is empty and says so. */
+  const refused = (what: string | Uint8Array) => {
+    const secret = readInput(what).kind === 'secret';
+    if (secret) setText('');
     tell(secret ? SECRET : '');
-  };
-  // A field of one line joins the lines of a phrase into one word, so what is pasted or dropped is looked at before that.
-  const guard = (e: SyntheticEvent, from: DataTransfer) => {
-    if (readInput(from.getData('text')).kind !== 'secret') return;
-    e.preventDefault();
-    write(from.getData('text'));
+    return secret;
   };
   const take = (bytes: Uint8Array) => {
-    if (readInput(bytes).kind === 'secret') return tell(SECRET);
-    give(need === 'receipt' ? { receipt: bytes } : { contract: bytes });
+    if (!refused(bytes)) give(need === 'receipt' ? { receipt: bytes } : { contract: bytes });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -206,8 +201,11 @@ function GiveForm({ need, give, focus }: { need: Need; give: (more: Partial<Thin
   return (
     <form className="add give" onSubmit={submit}>
       <Field
-        id="real" hint={hint} thin={thin} autoFocus={focus} value={text} onChange={(e) => write(e.target.value)}
-        onPaste={(e) => guard(e, e.clipboardData)} onDrop={(e) => guard(e, e.dataTransfer)}
+        id="real" hint={hint} thin={thin} autoFocus={focus} value={text}
+        onChange={({ target }) => !refused(target.value) && setText(target.value)}
+        // The field would join the lines of a phrase into one word, and nobody would know it for a secret any more.
+        onPaste={(e) => refused(e.clipboardData.getData('text')) && e.preventDefault()}
+        onDrop={(e) => refused(e.dataTransfer.getData('text')) && e.preventDefault()}
       />
       <Action id="give" type="submit" label="Lie about it" />
       {need !== 'address' && <Action id="give-file" label="Open its file" run={() => picker.current?.click()} />}

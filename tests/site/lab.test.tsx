@@ -210,6 +210,10 @@ describe('nothing to compare a lie with', () => {
     await press('Lie about it');
     expect(playLie).not.toHaveBeenCalled();
     expect(localStorage).toHaveLength(0);
+    // A phrase in lines: the browser must not put it into the field as one word.
+    const phrase = `${'abandon\n'.repeat(11)}about`;
+    expect(fireEvent.paste(field, { clipboardData: { getData: () => phrase } })).toBe(false);
+    expect(fireEvent.paste(field, { clipboardData: { getData: () => ADDRESS } })).toBe(true);
   });
 });
 
