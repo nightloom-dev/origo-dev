@@ -1,5 +1,8 @@
 Origo
 
+The JSON-RPC transport follows `JsonRpcTransport` of @parano1d/sdk 0.1.1
+(https://github.com/ignotusnemo/parano1d-sdk, commit 6ecef54dc40a7eed96be1a5481ed744592928b60, Apache-2.0).
+
 The WebAssembly module of this package contains code from Parano1d
 (https://github.com/ignotusnemo/parano1d, Apache-2.0). Its notice follows.
 
