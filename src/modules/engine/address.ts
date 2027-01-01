@@ -1,5 +1,5 @@
 // One check of the coins of an address: fetch what the core needs, call it and sum up its answers.
-import type { AddressResult, ChainResult, CoinsFacts, Core, SlotProof, Verdict } from '../../contracts';
+import type { AddressResult, ChainResult, Checkpoint, CoinsFacts, Core, SlotProof, Verdict } from '../../contracts';
 import { type Fetch, RelayFailure, getCheckpoint, getHeaders, getSlotIndices, getSlotProof, getTip, type Tip } from './relay';
 
 /** The relay proves at most this many slots, from at most this many segments, in one request. */
@@ -10,6 +10,19 @@ const SEGMENT_SLOTS = 65_536;
 const CONTEXT_BEFORE_ENTRY = 35n;
 /** How often a check starts over when new blocks arrive in the middle of it. */
 const ATTEMPTS = 4;
+
+/** The first header to ask for when blocks above the checkpoint block `entry` are checked. */
+export const contextStart = (entry: bigint): bigint => (entry > CONTEXT_BEFORE_ENTRY ? entry - CONTEXT_BEFORE_ENTRY : 0n);
+
+/**
+ * The height of the newest checkpoint block a server with this tip has. A server behind the newest entry is checked from
+ * an older one: its age is shown, not hidden by a failure.
+ */
+export function newestEntry(checkpoint: Checkpoint, tip: bigint): bigint {
+  const entry = checkpoint.entries.findLast((candidate) => candidate.height <= tip);
+  if (!entry) throw new RelayFailure('server_answer', 'the server is behind every block of the checkpoint');
+  return entry.height;
+}
 
 function batches(indices: number[]): number[][] {
   const result: number[][] = [];
@@ -77,11 +90,7 @@ export async function checkCoins(fetch: Fetch, core: () => Promise<Core>, addres
     const batchProofs = await proofs(fetch, await getSlotIndices(fetch, address), tip);
     if (!batchProofs) continue;
     const [{ height, blockHash }] = batchProofs;
-    // A server behind the newest entry is checked from an older one: its age is shown, not hidden by a failure.
-    const entry = checkpoint.entries.findLast((candidate) => candidate.height <= height);
-    if (!entry) throw new RelayFailure('server_answer', 'the server is behind every block of the checkpoint');
-    const from = entry.height > CONTEXT_BEFORE_ENTRY ? entry.height - CONTEXT_BEFORE_ENTRY : 0n;
-    const headers = await getHeaders(fetch, from, height);
+    const headers = await getHeaders(fetch, contextStart(newestEntry(checkpoint, height)), height);
 
     const loaded = await core();
     const chain = loaded.verifyHeaderChain(checkpoint, headers);
