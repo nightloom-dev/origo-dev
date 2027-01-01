@@ -2,6 +2,7 @@ import type { Core, Engine, FailureCode, Outcome } from '../../contracts';
 import { loadCore } from '../../core';
 import { checkCoins } from './address';
 import { checkDocument } from './document';
+import { playLie } from './lie';
 import { type Fetch, RelayFailure } from './relay';
 import { TipChains, checkTip } from './tip';
 
@@ -34,24 +35,27 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
     }
   }
 
+  /** Runs `task` only when every address is one of the network: a mistyped address is not sent anywhere. */
+  async function withAddresses<T>(addresses: string[], task: () => Promise<T>): Promise<Outcome<T>> {
+    const checked = await run(async () => {
+      // The core knows how an address is written: with no verified block it only reads the address.
+      const nowhere = { height: 0n, blockHash: '00'.repeat(32), logSlots: 0, slots: [], siblings: [] };
+      const { verifySlots } = await core();
+      return addresses.every((address) => verifySlots({ chain: 0, height: 0n }, address, nowhere).status !== 'rejected');
+    });
+    if (!checked.ok) return checked;
+    return checked.value ? run(task) : failed('bad_address', 'this is not an address of the network');
+  }
+
   const notBuilt = async () => failed('core_failed', 'this check is not built yet');
 
   return {
     ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
     checkTip: (onStage) => run(() => checkTip(fetch, chains, onStage)),
-    async checkAddress(address) {
-      const checked = await run(async () => {
-        // The core knows how an address is written: with no verified block it only reads the address.
-        const nowhere = { height: 0n, blockHash: '00'.repeat(32), logSlots: 0, slots: [], siblings: [] };
-        return (await core()).verifySlots({ chain: 0, height: 0n }, address, nowhere).status !== 'rejected';
-      });
-      if (!checked.ok) return checked;
-      // A mistyped address is not sent anywhere.
-      if (!checked.value) return failed('bad_address', 'this is not an address of the network');
-      return run(() => checkCoins(fetch, chains, address));
-    },
+    checkAddress: (address) => withAddresses([address], () => checkCoins(fetch, chains, address)),
     checkDocument: (file) => run(() => checkDocument(fetch, core, chains, file)),
-    playLie: notBuilt,
+    playLie: (lie) =>
+      withAddresses(lie.kind === 'inflated_balance' ? [lie.address] : [], () => playLie(fetch, core, chains, lie)),
     freeze: notBuilt,
     checkFrozen: notBuilt,
   };
