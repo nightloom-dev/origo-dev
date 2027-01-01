@@ -1,4 +1,5 @@
 import { startLie } from './lie';
+import { startLive } from './live';
 import { Frames } from './time';
 
 /**
@@ -11,8 +12,10 @@ export function startLanding(page: Document): () => void {
   for (const scene of stage.querySelectorAll('section:not(.hero)')) scene.classList.add('dry');
   stage.parentElement!.style.height = 'auto';
   startLie(page, { animate: step => frames.animate(step) }, life.signal);
+  const stopLive = startLive(page);
   return () => {
     life.abort();
     frames.stop();
+    stopLive();
   };
 }

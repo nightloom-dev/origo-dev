@@ -19,6 +19,8 @@ Until the scroll drives the film, `startLanding` runs the first scene only and l
 `lie.ts` is that scene: its digits, hands, typing and opening. `lens.ts` gives the digit under the hand more room, `time.ts`
 holds the frames, `film.ts` prints. The true number of the example is read from `.truth` in the markup.
 
+`live.ts` is the small live parts: the two fields for an address, the lost network, the amount of a lock, the line to copy.
+
 `landing.css` is the page, `plain.css` is loaded only without scripts. `index.html` links both.
 
 ## Depends on
@@ -30,5 +32,6 @@ src/contracts, src/ui.
 - The source is `docs/spec/sources/design/landing/`. Carry the film and its timing over as they are.
 - No React here. Digits, number, motion and inks come from `src/ui`; only the axis returned by its bend is kept here.
 - `landing/vault.js` is a mock. A number is either computed from real data or labelled as an example.
-- The app lives at `/app/`. An address from the field goes there as `#find-<text>`.
+- The app lives at `/app/`. Only a well formed address leaves the field, as `#find-<address>`. A secret is erased at once.
+- The example receipt is never called proven: no check runs on this page. The date of the vote is left out until it has a source.
 - With reduced motion, and without scripts, every scene is still readable.
