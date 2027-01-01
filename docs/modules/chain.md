@@ -12,6 +12,7 @@ Turns untrusted headers into verified blocks and untrusted slots into the coins 
 ## Public API
 
 `verify_header_chain`, `verify_slots`, `Address`, `HEADER_BYTES`, `CONTEXT_HEADERS`.
+`checkpoint::check` and `checkpoint::signed_bytes`, also used by `examples/sign_checkpoint.rs`, the tool that signs the file.
 
 ## Depends on
 
