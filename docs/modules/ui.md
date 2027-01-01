@@ -11,7 +11,7 @@ Components shared by all screens: the verdict, the block with its age, caveats, 
 
 ## Public API
 
-`VerdictCard`.
+`VerdictCard`, `formatNoid`.
 
 ## Depends on
 

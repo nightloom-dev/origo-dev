@@ -25,7 +25,7 @@ export const REASON_TEXT: Record<Reason, string> = {
   state_root: 'The coin data does not match the state of the block.',
   owner_mismatch: 'A coin in the answer does not belong to this address.',
   slot_indices: 'The positions of the coins in the answer are not valid.',
-  merkle_path: 'The path that should tie the data to the block does not fit.',
+  merkle_path: 'The transaction is not in the block the receipt names.',
   summary_mismatch: 'The summary does not match the details.',
   no_verified_block: 'There is no checked block to compare with.',
   contract_commitment: 'The contract rules do not match the contract address.',
