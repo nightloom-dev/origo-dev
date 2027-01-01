@@ -3,11 +3,10 @@
 use std::process::ExitCode;
 use std::time::Duration;
 
-use relay::{Config, Node};
+use relay::{Config, Limits, Node};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
-const BODY_WAIT: Duration = Duration::from_secs(10);
 // Below the 10 seconds a container gets to stop by default.
 const STOP_GRACE: Duration = Duration::from_secs(5);
 
@@ -27,7 +26,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut terminate = signal(SignalKind::terminate())?;
     let listener = TcpListener::bind(config.listen).await?;
     eprintln!("relay: listening on {}", listener.local_addr()?);
-    let app = relay::router(Node::new(config.node), BODY_WAIT);
+    let limits = Limits {
+        trust_proxy: config.trust_proxy,
+        ..Limits::default()
+    };
+    let app = relay::router(Node::new(config.node), limits);
     let stop = async move {
         terminate.recv().await;
     };

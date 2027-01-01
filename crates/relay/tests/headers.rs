@@ -2,7 +2,6 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 mod common;
 
@@ -10,7 +9,7 @@ use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::{Json, Router};
 use common::{send, serve};
-use relay::{Node, router};
+use relay::{Limits, Node, router};
 use serde_json::{Value, json};
 
 const TIP: u64 = 5000;
@@ -77,7 +76,7 @@ async fn start() -> (String, Arc<Fake>) {
         }),
     )
     .await;
-    let relay = router(Node::new(node.parse().unwrap()), Duration::from_secs(30));
+    let relay = router(Node::new(node.parse().unwrap()), Limits::default());
     (serve(relay).await, fake)
 }
 

@@ -7,6 +7,8 @@ use axum::http::{Request, Uri, header};
 use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::TokioExecutor;
+use serde::Deserialize;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde_json::{Value, json};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -31,14 +33,13 @@ impl Node {
         }
     }
 
-    /// Calls one method and returns its `result`, which is `null` when the node has nothing to give.
-    pub async fn call(&self, method: &str, params: Value) -> Result<Value, NodeDown> {
-        let request = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
-        let answer = self.send(request.to_string().into_bytes()).await?;
-        serde_json::from_slice::<Value>(&answer)
-            .ok()
-            .and_then(|mut answer| answer.as_object_mut()?.remove("result"))
-            .ok_or_else(|| failed("no result in the answer"))
+    /// Calls one method. `None` is a `null` result.
+    pub async fn call<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> Result<Option<T>, NodeDown> {
+        result(&self.send(request(method, params)).await?)
     }
 
     /// Sends one JSON-RPC request and returns the answer byte for byte, so no number in it loses precision.
@@ -65,6 +66,42 @@ impl Node {
             .await
             .map_err(|_| failed("timeout"))?
     }
+}
+
+pub fn request(method: &str, params: Value) -> Vec<u8> {
+    json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params })
+        .to_string()
+        .into_bytes()
+}
+
+#[derive(Deserialize)]
+struct Reply<T> {
+    error: Option<RpcError>,
+    result: Option<T>,
+}
+
+#[derive(Deserialize)]
+struct RpcError {
+    message: String,
+}
+
+/// The `result` of an answer. Integers are read as integers, so a 64-bit number keeps all its digits.
+pub fn result<T: DeserializeOwned>(answer: &[u8]) -> Result<Option<T>, NodeDown> {
+    let reply: Reply<T> =
+        serde_json::from_slice(answer).map_err(|_| failed("an answer that cannot be read"))?;
+    match reply.error {
+        // The text of the error may repeat the request, so it stays out of the output.
+        Some(_) => Err(failed("an error answer")),
+        None => Ok(reply.result),
+    }
+}
+
+/// The node computes one proof at a time and refuses another one with this word.
+pub fn is_busy(answer: &[u8]) -> bool {
+    serde_json::from_slice::<Reply<IgnoredAny>>(answer)
+        .ok()
+        .and_then(|reply| reply.error)
+        .is_some_and(|error| error.message.contains("busy"))
 }
 
 /// Only a fixed text goes to the output: never an address or a body.

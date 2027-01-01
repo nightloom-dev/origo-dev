@@ -534,6 +534,7 @@ dependencies = [
  "contracts",
  "hex",
  "hyper-util",
+ "noid_poseidon2b",
  "serde",
  "serde_json",
  "tokio",

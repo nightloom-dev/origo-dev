@@ -111,23 +111,22 @@ impl Headers {
     }
 
     async fn chain_info(&self) -> Result<ChainInfo, ApiError> {
-        let info = self.node.call("paranoid_getChainInfo", json!([])).await?;
-        Ok(serde_json::from_value(info).map_err(|_| failed("unreadable chain info"))?)
+        Ok(self
+            .node
+            .call("paranoid_getChainInfo", json!([]))
+            .await?
+            .ok_or_else(|| failed("no chain info"))?)
     }
 
     /// One header from the node, checked to be 212 bytes long. `None` if the node has no such block.
     async fn fetch(&self, method: &'static str, param: Value) -> Result<Option<Header>, ApiError> {
         // The semaphore is never closed, so this always holds a permit.
         let _permit = self.gate.acquire().await;
-        let answer = self.node.call(method, json!([param])).await?;
-        if answer.is_null() {
+        let Some(text) = self.node.call::<String>(method, json!([param])).await? else {
             return Ok(None);
-        }
+        };
         let mut header = [0; HEADER_BYTES];
-        answer
-            .as_str()
-            .and_then(|text| hex::decode_to_slice(text, &mut header).ok())
-            .ok_or_else(|| failed("not a header"))?;
+        hex::decode_to_slice(text, &mut header).map_err(|_| failed("not a header"))?;
         Ok(Some(header))
     }
 
