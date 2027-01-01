@@ -151,6 +151,28 @@ describe('the coins of an address', () => {
     expect(server.proofRequests()).toHaveLength(4);
   });
 
+  test('a slot spent between the list and its proof starts the check over', async () => {
+    const before = relay({ slots: [7], blocks: [hex('bb')] });
+    const after = relay({ slots: [] });
+    let spent = false;
+    const stand = core();
+    const result = await engine(async (path) => {
+      const response = await (spent ? after : before).fetch(path);
+      if (path.startsWith('/v1/slot-proofs')) spent = true;
+      return response;
+    }, stand.stand).checkAddress(ADDRESS);
+    expect(result).toMatchObject({ ok: true, value: { coins: { status: 'verified', facts: { total: 0n, coins: [] } } } });
+    expect(stand.proofs.map((proof) => proof.slots)).toEqual([[]]);
+  });
+
+  test('a new block while an address has no slots starts the check over', async () => {
+    let tips = 0;
+    const next = { height: '5010', hash: hex('bb'), logSlots: 24 };
+    const server = relay({ slots: [], status: (path) => (path === '/v1/tip' && ++tips === 2 ? Response.json(next) : undefined) });
+    expect(await engine(server.fetch).checkAddress(ADDRESS)).toMatchObject({ ok: true });
+    expect(tips).toBe(4);
+  });
+
   test('blocks that keep changing end as a busy server', async () => {
     const blocks = Array.from({ length: 8 }, (_, i) => hex(i % 2 ? 'bb' : 'aa'));
     const server = relay({ slots: Array.from({ length: 129 }, (_, i) => i), blocks });

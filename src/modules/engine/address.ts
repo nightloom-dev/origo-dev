@@ -29,21 +29,25 @@ function batches(indices: number[]): number[][] {
   return result;
 }
 
-/** Proofs of all the slots against one block, or `null` when the block changed between two of them. */
+/**
+ * Proofs of all the slots against the block of the tip, or `null` when a newer block arrived since the tip was asked. The
+ * list of slots was asked in between: against another block it could name a spent slot and look like a lie.
+ */
 async function proofs(fetch: Fetch, indices: number[], tip: Tip): Promise<[SlotProof, ...SlotProof[]] | null> {
-  const [first, ...rest] = batches(indices);
-  // The relay proves no empty list. The core decides what an address without slots means at the tip.
-  if (!first) {
+  const parts = batches(indices);
+  // The relay proves no empty list. The core decides what an address without slots means at the tip. No proof names the
+  // block of that list, so the tip is asked again.
+  if (!parts.length) {
+    if ((await getTip(fetch)).hash !== tip.hash) return null;
     return [{ height: tip.height, blockHash: tip.hash, logSlots: tip.logSlots, slots: [], siblings: [] }];
   }
-  const head = await getSlotProof(fetch, first);
-  const result: [SlotProof, ...SlotProof[]] = [head];
-  for (const batch of rest) {
+  const result: SlotProof[] = [];
+  for (const batch of parts) {
     const proof = await getSlotProof(fetch, batch);
-    if (proof.blockHash !== head.blockHash || proof.height !== head.height) return null;
+    if (proof.blockHash !== tip.hash || proof.height !== tip.height) return null;
     result.push(proof);
   }
-  return result;
+  return result as [SlotProof, ...SlotProof[]];
 }
 
 const union = <T>(lists: T[][]): T[] => [...new Set(lists.flat())];
