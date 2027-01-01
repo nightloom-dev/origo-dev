@@ -30,6 +30,17 @@ Being built in this order; the names are fixed, so screens can be planned agains
 
 `VerdictCard` is the old plain markup. It goes away with the last screen that uses it.
 
+### Drawn digits
+
+`digits.ts`, `cut.ts` and `depth.ts` need neither a page nor React.
+
+- `digit`, `inked`, `moved`, `ring`, `one`: SVG paths for an exact cell. `cut`, `stems`, `shares`: cells and strokes of a number.
+- `unclosed` is the one that closes into a zero. It answers with `path` and with `edge`, `bend`, `cut`, which made its edges.
+  The landing page makes the middle line of the stroke with them, without a copy of the file; `digits.test.ts` shows how.
+- `sure`, `share`, `words`: what a balance says about itself. They get the choice, the share of the state that is read and its
+  size from the screen. `DEPTH` holds the labels of the choice.
+- `drawn.json` holds the answers of the original drawing. Change it only when the design changes.
+
 ## Depends on
 
 src/contracts.
