@@ -33,10 +33,12 @@ export function forget(core: Core, chain: number): void {
 
 type OnStage = (stage: TipStage) => void;
 
-interface TipChain {
+export interface TipChain {
   /** The instance of the module that keeps the chain: its number means nothing to another one. */
   core: Core;
   result: ChainResult;
+  /** What the chain was made from: a frozen proof carries it. */
+  source: { checkpoint: Checkpoint; headers: Uint8Array };
   cost: TipResult['cost'];
 }
 
@@ -114,7 +116,7 @@ export class TipChains {
     const core = await this.core();
     const result = core.verifyHeaderChain(checkpoint, headers);
     const cost = { headers: headers.length / HEADER_BYTES, bytes: received(), milliseconds: performance.now() - started };
-    held.loaded = { core, result, cost };
+    held.loaded = { core, result, source: { checkpoint, headers }, cost };
     if (result.chain !== null) finish('verified');
     return held.loaded;
   }

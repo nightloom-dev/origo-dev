@@ -1,10 +1,12 @@
 // The forgeries of the Lie lab. Each one spoils real data that the core has just verified and goes through the same check,
 // so the reason on the screen is the answer of the core and not a script.
-import type { Core, Lie, LieChange, LieResult, Reason, Trust, Verdict } from '../../contracts';
+import type { Core, Lie, LieChange, LieResult, Trust, Verdict } from '../../contracts';
 import { type Proofs, judgeCoins, withCoins } from './address';
 import { checkReceipt } from './document';
-import { type Fetch, HEADER_BYTES, getCheckpoint, getHeaders, getTip } from './relay';
+import { hex, lastStateRoot, view } from './header';
+import { type Fetch, getCheckpoint, getHeaders, getTip } from './relay';
 import { type TipChains, contextStart, forget, newestEntry } from './tip';
+import { without } from './verdict';
 
 const MAX_U64 = (1n << 64n) - 1n;
 /** What is claimed when the real amount is zero, in micro-NOID. */
@@ -15,20 +17,8 @@ const LAST_AMOUNT = 8 + 32 + 8 + 8 + 8;
 const DEADLINE = 602;
 /** About half a year of blocks. */
 const DELAY = 525_600n;
-/** Where a header keeps the state root: after the hash of the previous block. */
-const STATE_ROOT = 32;
-const HASH_BYTES = 32;
 
-const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 const unhex = (digits: string) => Uint8Array.from(digits.match(/../g) ?? [], (pair) => parseInt(pair, 16));
-
-const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-
-/** The state root of the last header. */
-function lastStateRoot(headers: Uint8Array): Uint8Array {
-  const start = headers.length - HEADER_BYTES + STATE_ROOT;
-  return headers.subarray(start, start + HASH_BYTES);
-}
 
 const larger = (real: bigint): bigint => {
   const said = real * 10n || SOMETHING;
@@ -74,16 +64,6 @@ function play(change: LieChange, judge: () => Verdict<unknown>): LieResult['play
 
 const notPlayed = (honest: Verdict<unknown>, trust: Trust | null = null): LieResult => ({ honest, trust, played: null });
 
-/** An answer about a file that no check here judges. It is not a forgery. */
-const unverified = (reason: Reason): Verdict<never> => ({
-  status: 'unverified',
-  reason,
-  block: null,
-  checked: [],
-  notChecked: [],
-  facts: null,
-});
-
 const inflatedBalance = (fetch: Fetch, chains: TipChains, address: string, claim?: bigint): Promise<LieResult> =>
   withCoins(fetch, chains, address, (evidence) => {
     const honest = judgeCoins(evidence, address);
@@ -97,7 +77,7 @@ const inflatedBalance = (fetch: Fetch, chains: TipChains, address: string, claim
   });
 
 async function forgedReceipt(fetch: Fetch, core: () => Promise<Core>, file: Uint8Array): Promise<LieResult> {
-  if ((await core()).detectDocument(file) !== 'payment_receipt') return notPlayed(unverified('not_supported_here'));
+  if ((await core()).detectDocument(file) !== 'payment_receipt') return notPlayed(without('unverified', 'not_supported_here'));
   const { verdict: honest, trust } = await checkReceipt(fetch, core, (module, at) => module.verifyPaymentReceipt(file, at));
   const real = honest.facts?.outputs.at(-1)?.value;
   if (honest.status !== 'verified' || real === undefined) return notPlayed(honest, trust);
@@ -110,7 +90,7 @@ async function forgedReceipt(fetch: Fetch, core: () => Promise<Core>, file: Uint
 
 async function changedTerms(fetch: Fetch, core: () => Promise<Core>, chains: TipChains, file: Uint8Array): Promise<LieResult> {
   const loaded = await core();
-  if (loaded.detectDocument(file) !== 'contract') return notPlayed(unverified('not_supported_here'));
+  if (loaded.detectDocument(file) !== 'contract') return notPlayed(without('unverified', 'not_supported_here'));
   const contract = loaded.decodeContract(file);
   if (contract.status !== 'well_formed' || !contract.facts) return notPlayed(contract);
   const { address } = contract.facts;

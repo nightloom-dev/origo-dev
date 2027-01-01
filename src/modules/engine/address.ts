@@ -1,7 +1,8 @@
 // One check of the coins of an address: fetch what the core needs, call it and sum up its answers.
 import type { AddressResult, ChainResult, CoinsFacts, Core, SlotProof, Verdict } from '../../contracts';
 import { type Fetch, RelayFailure, getSlotIndices, getSlotProof, getTip, type Tip } from './relay';
-import type { TipChains } from './tip';
+import type { TipChain, TipChains } from './tip';
+import { union } from './verdict';
 
 /** The relay proves at most this many slots, from at most this many segments, in one request. */
 const BATCH_SLOTS = 128;
@@ -51,8 +52,6 @@ async function proofsAt(fetch: Fetch, indices: number[], tip: Tip): Promise<Proo
   return result as Proofs;
 }
 
-const union = <T>(lists: T[][]): T[] => [...new Set(lists.flat())];
-
 /** Coins with their proofs and the chain that judges them. The chain is valid only until the next pause. */
 interface Evidence {
   core: Core;
@@ -81,27 +80,45 @@ export function judgeCoins({ core, chain, proofs }: Evidence, address: string): 
   };
 }
 
-/** Runs `task` with the coins the server names for the address, all proven at one tip. `task` must not keep the chain. */
-export async function withCoins<T extends object>(
+/**
+ * Runs `task` with the coins the server names for each address, all proven at one tip, in the order of the addresses.
+ * `task` must not keep the chain.
+ */
+export async function atOneTip<T extends object>(
   fetch: Fetch,
   chains: TipChains,
-  address: string,
-  task: (evidence: Evidence, tip: Tip) => T,
+  addresses: string[],
+  task: (chain: TipChain, proofs: Proofs[], tip: Tip) => T,
 ): Promise<T> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     const tip = await getTip(fetch);
-    const proofs = await proofsAt(fetch, await getSlotIndices(fetch, address), tip);
-    if (!proofs) continue;
-    const result = await chains.use(tip, ({ core, result: chain }) => {
+    const proofs: Proofs[] = [];
+    for (const address of addresses) {
+      const proven = await proofsAt(fetch, await getSlotIndices(fetch, address), tip);
+      if (!proven) break;
+      proofs.push(proven);
+    }
+    if (proofs.length < addresses.length) continue;
+    const result = await chains.use(tip, (held) => {
+      const { chain, verdict } = held.result;
       // Another block at this height means the network replaced it between the two requests. Ask again, and let the
       // core call it a mismatch only when it stays.
-      if (chain.chain !== null && chain.verdict.block?.hash !== tip.hash && attempt < ATTEMPTS) return null;
-      return task({ core, chain, proofs }, tip);
+      if (chain !== null && verdict.block?.hash !== tip.hash && attempt < ATTEMPTS) return null;
+      return task(held, proofs, tip);
     });
     if (result) return result;
   }
   throw new RelayFailure('server_busy', 'the blocks kept changing during the check');
 }
+
+/** The same for one address. */
+export const withCoins = <T extends object>(
+  fetch: Fetch,
+  chains: TipChains,
+  address: string,
+  task: (evidence: Evidence, tip: Tip) => T,
+): Promise<T> =>
+  atOneTip(fetch, chains, [address], ({ core, result }, [proofs], tip) => task({ core, chain: result, proofs: proofs! }, tip));
 
 export const checkCoins = (fetch: Fetch, chains: TipChains, address: string): Promise<AddressResult> =>
   withCoins(fetch, chains, address, (evidence, tip) => ({

@@ -2,6 +2,7 @@ import type { Core, Engine, FailureCode, Outcome } from '../../contracts';
 import { loadCore } from '../../core';
 import { checkCoins } from './address';
 import { checkDocument } from './document';
+import { checkFrozen, freeze } from './frozen';
 import { playLie } from './lie';
 import { type Fetch, RelayFailure } from './relay';
 import { TipChains, checkTip } from './tip';
@@ -47,8 +48,6 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
     return checked.value ? run(task) : failed('bad_address', 'this is not an address of the network');
   }
 
-  const notBuilt = async () => failed('core_failed', 'this check is not built yet');
-
   return {
     ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
     checkTip: (onStage) => run(() => checkTip(fetch, chains, onStage)),
@@ -56,7 +55,7 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
     checkDocument: (file) => run(() => checkDocument(fetch, core, chains, file)),
     playLie: (lie) =>
       withAddresses(lie.kind === 'inflated_balance' ? [lie.address] : [], () => playLie(fetch, core, chains, lie)),
-    freeze: notBuilt,
-    checkFrozen: notBuilt,
+    freeze: (places) => withAddresses(places.map(({ address }) => address), () => freeze(fetch, chains, places)),
+    checkFrozen: (file) => run(async () => checkFrozen(await core(), file)),
   };
 }
