@@ -13,11 +13,14 @@ Lets a browser read a node that listens on `127.0.0.1` only.
 
 HTTP paths of the contract.
 
-Settings from the environment: `RELAY_LISTEN` (`127.0.0.1:8787`), `RELAY_NODE` (`http://127.0.0.1:9601`).
+Settings from the environment: `RELAY_LISTEN` (`127.0.0.1:8787`), `RELAY_NODE` (`http://127.0.0.1:9601`),
+`RELAY_TRUST_PROXY` (`1` takes the client address from `X-Forwarded-For`).
+
+Limits: 600 requests a minute from one address; 16 slot proofs at the node and waiting for it, also those of `/rpc`.
 
 ## Depends on
 
-contracts for the JSON of a slot proof.
+contracts for the JSON of a slot proof; the vendored `noid_poseidon2b` to read an address.
 
 ## Notes for the worker
 
