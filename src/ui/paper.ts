@@ -39,18 +39,18 @@ const printable = (text: string) => [...text].every((c) => sign(c) !== null);
 export function certificate(result: FrozenResult): string | null {
   const proven = provenOf(result);
   if (!proven) return null;
-  const { block, stateRoot, total, trust, notChecked, places } = proven;
+  const { block, stateRoot, total, trust, notChecked, places } = proven, sum = wholeNoid(total);
   let page = '';
   const text = (t: string, x: number, y: number, size = 10, bold = false, grey = false) => { page += `${grey ? '.435 .435 .435' : '.082 .082 0'} rg BT /${bold ? 'B' : 'R'} ${size} Tf ${f(x)} ${f(H - y)} Td (${plain(t)}) Tj ET\n`; };
 
   text(`On ${formatDate(block.time)} ${places.length === 1 ? 'this address' : 'these places'} held`, M, 70, 20, true);
-  text('this much NOID.', M, 94, 20, true);
-  page += `.082 .082 0 rg\n${outline(plate(wholeNoid(total), W - 2 * M, 150), M, 122)}f\n`;
-  let y = 312;
+  text(`${sum ? 'this much NOID' : formatNoid(total)}.`, M, 94, 20, true);
+  if (sum) page += `.082 .082 0 rg\n${outline(plate(sum, W - 2 * M, 150), M, 122)}f\n`;
+  let y = sum ? 312 : 136;
   const shown = places.length > MOST ? places.slice(0, MOST - 1) : places;
   shown.forEach(({ name, address, total, coins }, i) => {
     page += `q ${M} ${f(H - y - 4)} 142 16 re W n\n`;      // a long name may not run into the address
-    text(printable(name) ? name : `Place ${i + 1}`, M, y, 10, false, true);
+    text(name.trim() && printable(name) ? name : `Place ${i + 1}`, M, y, 10, false, true);
     page += 'Q\n';
     text(shorten(address, 14, 10), M + 150, y);
     text(formatMany(coins, 'slot'), M + 330, y, 10, false, true);

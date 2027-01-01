@@ -22,6 +22,16 @@ test('names the block, the day, the root, the sums and who signed the checkpoint
   expect(text).not.toMatch(/block 0|No server/);
 });
 
+test('a sum under one NOID stands in the headline, and no zero is drawn', async () => {
+  const headline = async (micro: bigint) => {
+    const page = open(await ui.savedPage(snapshot([place('Till', 'q', micro)])));
+    return [page.querySelector('h1')!.textContent!.replaceAll('\u00a0', ' '), page.querySelectorAll('svg').length];
+  };
+  expect(await headline(500_000n)).toEqual(['The page says this address\nheld 0.5 NOID.', 0]);
+  expect(await headline(999_999n)).toEqual(['The page says this address\nheld 0.999999 NOID.', 0]);
+  expect(await headline(1_000_000n)).toEqual(['The page says this address\nheld this much NOID.', 2]);
+});
+
 test('asks for nothing when it is opened', async () => {
   const html = await ui.savedPage(snapshot(), new TextEncoder().encode('{}')), page = open(html);
   expect(page.querySelector('script, link, img, iframe, form, object')).toBeNull();

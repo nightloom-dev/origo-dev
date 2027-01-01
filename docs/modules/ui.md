@@ -106,9 +106,9 @@ A screen is one `Sheet` in its `main` and hands over data only: see `src/ui/shee
 
 ### Certificate and saved page
 
-Both give `null` unless every verdict is `verified`, and never print `says` or `said`. `savedPage(result, file?)` has no script,
-asks for nothing and cannot check itself, so its words stay olive; `file` goes along as a link. Call `prepare()` early: it
-fetches the font, and without it saving offline throws `{ said }`.
+Both give `null` unless every verdict is `verified`, and never print `says` or `said`. Under one NOID the headline names
+the sum and no number is drawn. `savedPage(result, file?)` has no script and no check, so its words stay olive; `file` is
+a link in it. Call `prepare()` early: without its font saving offline throws.
 
 ## Depends on
 

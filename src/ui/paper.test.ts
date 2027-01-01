@@ -39,6 +39,19 @@ test('a name that the font cannot print gives way to a number of the place', () 
   expect(lines(certificate(snapshot([place('Копилка', 'q', 1n)])))).toContain('Place 1');
 });
 
+test('a place without a name is printed by its number', () => {
+  const text = lines(certificate(snapshot([place('Savings', 'q', 1n), place('', 'p', 1n), place('  ', 'z', 1n)])));
+  expect(text).toEqual(expect.arrayContaining(['Savings', 'Place 2', 'Place 3']));
+});
+
+test('a sum under one NOID stands in the headline, and no zero is drawn', () => {
+  const small = certificate(snapshot([place('Till', 'q', 500_000n)])), one = certificate(snapshot([place('Till', 'q', 1_000_000n)]));
+  expect(lines(small).slice(0, 2)).toEqual(['On 15 January 2027 this address held', '0.5 NOID.']);
+  expect(small).not.toMatch(/ m\n/);                       // no outline on the page, only text and the squares of the code
+  expect(lines(one)[1]).toBe('this much NOID.');
+  expect(one).toMatch(/ m\n/);
+});
+
 test('says how many places did not fit', () => {
   const many = (count: number) => lines(certificate(snapshot(Array.from({ length: count }, (_, i) => place(`n${i}`, 'q', 1n)))));
   expect(many(17)).toContain('n16');
