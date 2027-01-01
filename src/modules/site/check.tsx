@@ -28,8 +28,9 @@ const STARTS: SheetGroup = {
 /** The newest block, checked from the moment the page opens. */
 export function CheckScreen({ engine, live }: ScreenProps & { live: Live }) {
   const now = useNow();
-  // The plate crosses the page once: only when the reader is here from the start of the very first check.
-  const [covering, setCovering] = useState(() => live.last === null && live.stage === 0 && !calm());
+  // The plate crosses the page once: only when the reader is here from the start of the very first check. Without a network
+  // no check starts, so there is nothing for it to show.
+  const [covering, setCovering] = useState(() => live.last === null && live.stage === 0 && live.online && !calm());
   const [poster, setPoster] = useState(covering ? 1 : 0);
   const plate = useRef<Plate>(null);
   const size = useVerifier(engine);
@@ -52,6 +53,9 @@ export function CheckScreen({ engine, live }: ScreenProps & { live: Live }) {
     if (live.last.ok && live.last.value.block.status === 'verified') void plate.current?.finish();
     else plate.current?.away();
   }, [live.last]);
+  useEffect(() => {
+    if (!live.online) plate.current?.away();
+  }, [live.online]);
 
   return <Sheet tall={.33} poster={poster} {...view(live, covering, now, size)} groups={[STARTS]} />;
 }
@@ -83,7 +87,7 @@ function view(live: Live, covering: boolean, now: bigint, size?: number): SheetP
   const fresh = verified && (!tip || heightOf(verified) > heightOf(tip));
 
   // The network comes first: without it nothing that follows can change.
-  if (!online && !covering) {
+  if (!online) {
     if (!tip) return empty('There is no network,\nso there is no block to check.', 'The verifier is on your device.\nA receipt still works.');
     return { ...sheetOf(tip, now, true), said: 'This was the latest block\nwhen the network went away.' };
   }

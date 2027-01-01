@@ -50,6 +50,10 @@ function open({ calm = true } = {}) {
   };
 }
 
+const network = (on: boolean) => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(on);
+  return act(async () => void window.dispatchEvent(new Event(on ? 'online' : 'offline')));
+};
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const sheet = () => document.querySelector<HTMLElement>('main .sheet') as HTMLElement;
 const words = (name: string) => sheet().querySelector<HTMLElement>(name);
@@ -196,8 +200,7 @@ describe('after a checked block', () => {
   test('without a network it stays proven', async () => {
     const { end } = open();
     await end(tip(5010n));
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await act(async () => void window.dispatchEvent(new Event('offline')));
+    await network(false);
     expect(text()).toContain('when the network went away.');
     expect(words('.said')?.dataset.ink).toBe('proven');
   });
@@ -259,6 +262,28 @@ describe('the plate', () => {
     window.history.replaceState(null, '', '#lab');
     await act(async () => void window.dispatchEvent(new Event('hashchange')));
     expect(plate()).toBeNull();
+  });
+
+  test('does not come without a network, and the page does not say that a check runs', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { end } = open({ calm: false });
+    expect(plate()).toBeNull();
+    expect(text()).toContain('There is no network');
+    expect(text()).not.toContain('is checking');
+    await network(true);
+    expect(text()).toContain('is checking');
+    await end(tip(5010n));
+    expect(words('.said')?.dataset.ink).toBe('proven');
+  });
+
+  test('is gone when the network goes away during the first check', async () => {
+    const { stage } = open({ calm: false });
+    await stage('tip');
+    expect(plate()).not.toBeNull();
+    await network(false);
+    expect(plate()).toBeNull();
+    expect(text()).toContain('There is no network');
+    expect(text()).not.toContain('is checking');
   });
 
   test('does not come for a reader who wants less motion, nor for a second visit', async () => {
