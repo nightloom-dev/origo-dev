@@ -18,6 +18,10 @@ npm ci
 npm start        # builds the verifier and the site, then serves it on http://localhost:4173
 ```
 
+## Run it on a server
+
+With Docker, [deploy/README.md](deploy/README.md) starts the site and the relay, with a node or next to your own.
+
 ## How it works
 
 1. The page sends an address or a file to a Web Worker.

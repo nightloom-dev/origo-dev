@@ -1,11 +1,16 @@
-# Run a node and the relay
+# Run Origo: the site, the relay and a node
 
-Two containers: a [Parano1d](https://github.com/ignotusnemo/parano1d) node, which checks the chain for itself, and the relay,
-which lets a browser read that node and nothing more.
+| You have | Use | It starts |
+| --- | --- | --- |
+| No node | `compose.yml` | node, relay, site |
+| A node already | `own-node.yml` | relay, site |
+
+The relay lets a browser read a [Parano1d](https://github.com/ignotusnemo/parano1d) node and nothing more. The site asks
+the relay under its own address, so one web server ([Caddy](https://caddyserver.com)) serves both.
 
 ```text
-internet ── 9600 ──> node (RPC on 127.0.0.1:9601, never published)
-browser  ── 8787 ──> relay ──> RPC
+internet ── 9600 ───────> node (RPC on 127.0.0.1:9601, never published)
+browser  ── 80, 443 ──> site ── /v1, /rpc ──> relay ──> RPC
 ```
 
 ## What the machine needs
@@ -16,11 +21,11 @@ browser  ── 8787 ──> relay ──> RPC
   grep -ow -m1 -e sse4_1 -e pclmulqdq /proc/cpuinfo    # prints both names
   ```
 
-- 4 CPU cores, 8 GB of memory and an SSD.
+- 4 CPU cores, 8 GB of memory and an SSD for the node.
 - Docker Engine 25 or later with Compose, and Git.
-- TCP ports 9600 (other nodes) and 8787 (the relay), open in the firewall. Nothing else.
+- TCP ports 9600 (other nodes), 80 and 443 (the site), open in the firewall. Nothing else.
 
-## Start
+## Start without a node
 
 ```bash
 git clone https://github.com/nightloom-dev/origo.git
@@ -28,10 +33,50 @@ cd origo/deploy
 docker compose up -d
 ```
 
-The first start builds both images. The node is compiled from source with its proof matrices inside, so it takes a while;
+The first start builds the three images. The node is compiled from source with its proof matrices inside, so it takes a while;
 later starts use the finished images. Every file downloaded for it is checked against a SHA-256 in `node.Dockerfile`.
 
+The site is on `http://<this machine>/`, the app on `/app/`. If ports 80 or 443 are taken, set `HTTP_PORT` and
+`HTTPS_PORT`, for example `HTTP_PORT=8080 HTTPS_PORT=8443 docker compose up -d`.
+
+## Start next to your own node
+
+The machine needs Linux, Docker and Git; ports 80 and 443. The node must be built from the commit in `node.Dockerfile` or a
+later one: the last release does not have `getSlotProof`. Its RPC must listen on the loopback address without a key, as
+with `--rpc-listen 127.0.0.1:9601`.
+
+```bash
+git clone https://github.com/nightloom-dev/origo.git
+cd origo/deploy
+docker compose -f own-node.yml up -d
+```
+
+Another RPC address: `RELAY_NODE=http://127.0.0.1:1234`. The relay listens on `127.0.0.1:8787` of the machine. For the
+relay alone, behind a web server of your own, add `relay` to the command; that server has to pass `/v1/` and `/rpc` under
+the address of the site and to set `X-Forwarded-For` to the address of the visitor.
+
+Both containers use the network of the machine, so `HTTP_PORT` does not apply here. Every command below takes
+`-f own-node.yml` for this setup, and those about `node` do not apply.
+
+## HTTPS
+
+Point a domain at the machine and name it:
+
+```bash
+echo 'SITE_ADDRESS=relay.example.org' > .env
+docker compose up -d
+```
+
+Caddy gets a certificate from Let's Encrypt and renews it; ports 80 and 443 must be reachable from the internet. The
+proxy is `Caddyfile`, a copy of which works in front of any other setup.
+
+## The checkpoint
+
+The site checks the chain from a signed list of blocks, `/checkpoint.json`. It trusts only the signature of its publisher,
+so you cannot make your own. Put the file into `../public/` before you build; without it the site cannot verify anything.
+
 ## Wait for the network
+
 
 ```bash
 docker compose ps
@@ -46,10 +91,11 @@ docker compose exec node curl -s -H 'Content-Type: application/json' \
 docker compose logs -f node
 ```
 
-Then ask the relay:
+Then ask the relay, on the machine itself:
 
 ```bash
 curl http://localhost:8787/v1/tip
+curl http://localhost/v1/tip    # the same answer through the site
 ```
 
 It answers with the height and the hash of the last block. A new block comes about every 30 seconds, so the height grows.
@@ -61,17 +107,24 @@ curl -i -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"paranoid_walletSend","params":[]}' http://localhost:8787/rpc    # 403
 ```
 
-A site served over `https` can call only an `https` relay: put a reverse proxy with a certificate in front of port 8787.
-Behind a proxy every request comes from the address of the proxy, so all visitors would share one limit of 600 requests a
-minute. Make the proxy set `X-Forwarded-For`, close port 8787 to everyone else, and start with
-`RELAY_TRUST_PROXY=1 docker compose up -d`, or put `RELAY_TRUST_PROXY=1` into `deploy/.env`.
-Without a proxy leave it off: a client could name any address.
+## Limits
+
+- 600 requests a minute from one IP address, then 429 with `Retry-After`.
+- 16 slot proofs at the node and waiting for it, then 503 with `Retry-After`.
+- A request body is at most 16 KiB; one slot proof request names at most 128 slots.
+
+## What the owner of a relay sees
+
+Every request carries the IP address of the visitor, and a lookup carries the Parano1d address or the slots looked up.
+Whoever runs the machine could record them. This setup does not: the relay writes no address, IP or request to a log or to
+disk, and Caddy has no access log and no log of proxy errors. A file dropped on the site is read in the browser. If you
+add a log, a proxy or a CDN of your own in front, tell your visitors.
 
 ## Update and stop
 
 ```bash
 git pull && docker compose up -d --build    # update
-docker compose down                         # stop; the data of the node stays in its volume
+docker compose down                         # stop; the node data and the certificates stay in their volumes
 ```
 
 Do not restart or recreate `node` with plain `docker` commands: the relay shares its network and has to follow it. Compose
@@ -84,7 +137,8 @@ takes care of that.
 | `CPU UNSUPPORTED` in the log of `node`, which restarts again and again | The CPU lacks the instructions above, or the hypervisor hides them |
 | `"p2p_connected_peers":0` for minutes | No way out to TCP 9600 or no DNS |
 | 502 from the relay | The node is still starting, or has stopped; its log says why |
-| No answer on 8787 while both containers run | The relay has lost the network of the node: `docker compose up -d --force-recreate` |
+| `docker compose logs site` shows a certificate error | The domain does not point here, or ports 80 and 443 are closed |
+| No answer on 8787 while `node` and `relay` run | The relay has lost the network of the node: `docker compose up -d --force-recreate` |
 
 ## The wallet of the node
 
