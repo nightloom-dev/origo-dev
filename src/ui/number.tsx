@@ -10,14 +10,10 @@ export type NumberHandle = Pick<Big, 'pull' | 'rest' | 'again' | 'most'>;
 /** A whole number as text. Several numbers in one line come from `shares` and need words for a screen reader. */
 type Said = { number: string; label?: string } | { number: Cell[]; label: string };
 
-type BigNumberProps = {
+/** What the big number says and how much of it is checked. */
+export type NumberWords = {
   /** Nothing is written under the first digit, so a false one may fall all the way. */
   free?: boolean;
-  /** The two plates stand apart. */
-  apart?: boolean;
-  /** The full height, while scrolling makes the box lower. */
-  tall?: number;
-  ref?: Ref<NumberHandle>;
 } & (
   | (Said & {
       truth?: undefined;
@@ -44,6 +40,14 @@ type BigNumberProps = {
       keep?: undefined;
     }
 );
+
+type BigNumberProps = NumberWords & {
+  /** The two plates stand apart. */
+  apart?: boolean;
+  /** The full height, while scrolling makes the box lower. */
+  tall?: number;
+  ref?: Ref<NumberHandle>;
+};
 
 // As much ink as a number can take while the last word is not said. Above it the olive edge gets too thin to see on a phone.
 const ALMOST = .85;
