@@ -31,6 +31,7 @@ function view(state: State, chosen: string): SheetProps {
   const facts: SheetFact[] = [
     { name: 'First seen', text: '4 December, block 365 672', ink },
     { name: 'Slots', text: proven ? '2, all proven' : '2', ink },
+    ...(state === 'not verified' ? [{ name: 'Whole state', text: null }] : []),
     { name: 'Check', text: <Choice name="check" options={['Fast', 'Full']} value="Fast" pick={() => {}} /> },
   ];
   const sent: SheetLine[] = [{ name: 'Slots', text: '2 with their paths, 2 KB', ink }];

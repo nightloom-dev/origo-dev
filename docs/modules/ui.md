@@ -56,7 +56,8 @@ redraws the inside; the same node stays until the number leaves the page.
     point 1.5 would be drawn as 15. The exact amount with its fraction belongs to the facts. `label`: words for a screen reader.
   - Several numbers in one line: `number={shares([{ text, share }], gap)}` with a `label`.
   - `proven`: the only way to black. `share` (0…1): the part that is checked so far; it stops short of black.
-  - `truth`: what the device found instead, `''` if it only knows that the number is false; `onFall` when the digit gives way.
+  - `truth`: what the device found instead, `''` if it only knows that the number is false; `onFall` when the digit gives way;
+    `old`: the answer is old, so no digit is black and the false ones stay fallen. `Sheet` sets it when `stale`.
   - `mine`: no server has said it. `keep`: digits that stay keep their black. Only for a new block: with it `share` is
     not drawn. `free`: nothing is written under the
     first digit. `apart`: the plates stand apart. `tall`: the full height while scrolling makes the box lower.
@@ -93,8 +94,11 @@ The sheet sizes the number, shrinks it while scrolling, and moves the rows, the 
   `foundInk` say otherwise, as for a forged number (`found` is `proven`). `note`, `noteInk`: one more sentence.
 - `big`: the props of `BigNumber` that are words (`number`, `proven`, `share`, `truth`, …). Without it there is no number.
 - `stale`: the server does not answer or is behind. The number, the rows and the default inks of the sentences lose their black.
+  A false number stays false: its digits stay fallen, those that were right turn olive. An ink you give a sentence stays.
   The inks of facts, cells and proof lines are yours: give them `server` then.
-- `facts`, at most five: `{ name, text, ink }`. The ink has no default. A control as `text` takes none. `widths`: shares of the
+- `facts`, at most five: `{ name, text, ink }`. The ink has no default. A control as `text` takes none.
+  A fact that is not checked, such as `coins: null`, is `{ name, text: null }`: the sheet writes "Not checked" in grey. Never
+  write `0` for it, nor `''`, which keeps the place of an answer that is still to come. `widths`: shares of the
   width when facts belong to parts of the number. `captions`: something else in their place.
 - `proof`: `{ sent, checked, after }`, lines like facts. Without it the number does not open. Put `<ProofAction />` into the tools.
 - `extra`: a form or a card that is open while it is there. `own`: readable without a network.

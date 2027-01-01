@@ -114,6 +114,30 @@ describe('an old answer', () => {
     expect(inkOf(find('.amount [data-ink]'))).toBe('server');
   });
 
+  test('of a false number has no black digit, and the false one stays fallen', async () => {
+    const big = { number: '97 750', truth: '87 750' };
+    const { rerender } = render(sheet({ big }));
+    await wait();
+    const olive = drawn('g .olive'), blue = drawn('.blue');
+    const isOld = () => {
+      // The first digit is the false one. Of the device only the true one in its place is left, the olive ones did not move.
+      expect(drawn('g .olive')).toBe(olive);
+      expect(drawn('.blue')).not.toBe('');
+      expect(drawn('.blue').length).toBeLessThan(blue.length / 2);
+      expect(blue).toContain(drawn('.blue'));
+    };
+    rerender(sheet({ big, stale: true }));
+    await wait();
+    isOld();
+    rerender(sheet({ big }));
+    await wait();
+    expect(drawn('.blue')).toBe(blue);
+    cleanup();
+    render(sheet({ big, stale: true }));
+    await wait();
+    isOld();
+  });
+
   test('is black again when it is checked again', async () => {
     const { rerender } = render(sheet({ big: old, stale: true }));
     await wait();
@@ -309,6 +333,16 @@ describe('the place of things', () => {
   test('columns of facts follow the parts of the number', () => {
     render(sheet({ widths: [1 / 3, 2 / 3], facts: [{ name: 'A', text: '1', ink: 'server' }, { name: 'B', text: '2', ink: 'server' }] }));
     expect(find('.facts').style.gridTemplateColumns).toBe('33.333% 66.667%');
+  });
+
+  test('a fact that nobody has checked says so, and is not black even beside a proven number', async () => {
+    render(sheet({ big: { number: '126 750', proven: true }, facts: [
+      { name: 'Inside', text: null }, { name: 'Empty', text: '0', ink: 'proven' }, { name: 'Coming', text: '', ink: 'later' },
+    ] }));
+    await wait();
+    expect(black()).toBe(true);
+    const facts = [...document.querySelectorAll('.facts p')].map((p) => [p.textContent, inkOf(p)]);
+    expect(facts).toEqual([['Not checked', 'grey'], ['0', 'proven'], ['', 'later']]);
   });
 
   test('what closes stays until it has closed', () => {

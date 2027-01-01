@@ -8,13 +8,17 @@ import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } 
 import { Action, Track } from './controls';
 import { clamp, mix } from './motion';
 import { BigNumber, type NumberHandle, type NumberWords, SmallNumber } from './number';
+import { STATUS_TEXT } from './text';
 import { type Ink, Say, Words, wrap } from './words';
 
 /** A word and whose word it is. There is no default: black has to be said on purpose. */
 type Told = { text: string; ink: Ink };
 
-/** A fact under the number. A control, such as a `Choice`, brings its own ink. */
-export type SheetFact = { name: string; nameInk?: Ink } & (Told | { text: ReactElement; ink?: undefined });
+/**
+ * A fact under the number. A control, such as a `Choice`, brings its own ink. `null`: nobody has checked it, and the sheet
+ * says so in grey. It is neither zero nor '', which keeps the place of an answer that is still to come.
+ */
+export type SheetFact = { name: string; nameInk?: Ink } & (Told | { text: ReactElement | null; ink?: undefined });
 
 /** A line of the proof. */
 export type SheetLine = { name: string; text: ReactNode; ink: Ink };
@@ -82,7 +86,8 @@ export type SheetProps = {
   big?: NumberWords;
   /**
    * The server does not answer or is behind, so what was checked before is old. Then the number, the rows and the sentences
-   * without an ink of their own are not black, even with `proven` and `keep`.
+   * without an ink of their own are not black, even with `proven` and `keep`. A false number stays false: its digits stay
+   * fallen, and those that were right lose their black.
    */
   stale?: boolean;
   /** For `again()`, when the same number is checked once more. */
@@ -116,7 +121,7 @@ const Proof = createContext<{ can: boolean; open: boolean; prove: (open: boolean
 /** The sheet of a screen. A screen hands over data: what stands there now, and which row is chosen. */
 export function Sheet(props: SheetProps) {
   const { said, found, note = '', noteInk, stale = false, tall = .28, poster = 0, facts = [], widths, captions, proof, extra, groups = [], chosen, choose, own } = props;
-  const big = stale && props.big?.truth === undefined ? props.big && { ...props.big, proven: false, keep: false, share: 0 } : props.big;
+  const big = stale ? aged(props.big) : props.big;
   const proven = big?.proven ?? false;
   const sheet = useRef<HTMLElement>(null);
   const mine = useRef<NumberHandle>(null);
@@ -166,6 +171,12 @@ export function Sheet(props: SheetProps) {
       </section>
     </Proof>
   );
+}
+
+/** The same number without any black. */
+function aged(big?: NumberWords): NumberWords | undefined {
+  if (!big) return;
+  return big.truth === undefined ? { ...big, proven: false, keep: false, share: 0 } : { ...big, old: true };
 }
 
 /** "Show the proof", for the tools of a sheet. It keeps its place while there is no proof. */
@@ -285,7 +296,7 @@ function Facts({ facts, widths }: { facts: SheetFact[]; widths?: number[] }) {
       {facts.map(({ name, nameInk, text, ink }, i) => (
         <div key={i}>
           <span data-ink={nameInk}>{name}</span>
-          <p data-ink={ink}>{text}</p>
+          <p data-ink={text === null ? 'grey' : ink}>{text ?? STATUS_TEXT.unverified}</p>
         </div>
       ))}
     </div>

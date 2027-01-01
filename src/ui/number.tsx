@@ -18,6 +18,7 @@ export type NumberWords = {
   | (Said & {
       truth?: undefined;
       onFall?: undefined;
+      old?: undefined;
       /** All of it is checked on this device. Only this makes the number black. */
       proven?: boolean;
       /** How much of it is checked, from 0 to 1. */
@@ -34,6 +35,8 @@ export type NumberWords = {
       truth: string;
       /** The first false digit gives way. */
       onFall?: () => void;
+      /** The answer is old: no digit is black, and the false ones stay fallen. */
+      old?: boolean;
       proven?: undefined;
       share?: undefined;
       mine?: undefined;
@@ -53,7 +56,7 @@ type BigNumberProps = NumberWords & {
 const ALMOST = .85;
 
 /** The number of a screen. It fills its box from margin to margin. */
-export function BigNumber({ number, label, truth, onFall, proven = false, share = 0, mine = false, keep = false, free = false, apart = false, tall, ref }: BigNumberProps) {
+export function BigNumber({ number, label, truth, onFall, old = false, proven = false, share = 0, mine = false, keep = false, free = false, apart = false, tall, ref }: BigNumberProps) {
   const [big] = useState(() => new Big());
   const holder = useRef<HTMLSpanElement>(null);
   const shown = useRef<string>(undefined);
@@ -96,11 +99,12 @@ export function BigNumber({ number, label, truth, onFall, proven = false, share 
       else void big.show(typeof number === 'string' ? cut(whole(number)) : number, { proven, keep, mine, ms });
       shown.current = key;
     }
+    big.old = old;
     big.free = free;                                       // after the number: what is leaving still falls where it could
     if (truth === undefined && (proven || !keep)) big.check(proven || mine ? 1 : clamp(share || 0, 0, ALMOST));
     if (apart !== opened.current) void big.rest(apart, first ? 0 : undefined);
     opened.current = apart;
-  }, [big, key, number, truth, proven, share, mine, keep, free, apart]);
+  }, [big, key, number, truth, proven, share, mine, keep, old, free, apart]);
 
   return (
     <span className="big" ref={holder}>
