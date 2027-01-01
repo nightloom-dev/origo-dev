@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { DROP, LEAVE, MERGE, QUICK, STAGE, SWELL, calm, clamp, curve, mix, part, pause, play } from './motion';
+import { DROP, LEAVE, MERGE, QUICK, STAGE, SWELL, calm, clamp, curve, mix, part, pause, play, stop } from './motion';
 
 let reduced = false;
 
@@ -50,6 +50,21 @@ test('a moment inside a longer motion', () => {
 });
 
 describe('play', () => {
+  test('stops where it is when it is told to', async () => {
+    const key = {};
+    const drawn: number[] = [];
+    const ended = play(key, 160, (t) => drawn.push(t));
+    await vi.advanceTimersByTimeAsync(80);
+    const frames = drawn.length;
+    stop(key);
+    expect(await ended).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(drawn).toHaveLength(frames);
+    expect(drawn.at(-1)).toBeLessThan(1);
+    expect(vi.getTimerCount()).toBe(0);
+    stop(key);
+  });
+
   test('draws every frame up to the last one and answers true', async () => {
     const drawn: number[] = [];
     const ended = play({}, 160, (t) => drawn.push(t));

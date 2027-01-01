@@ -5,8 +5,8 @@ network, files or clock. You bring the bytes, it gives a verdict.
 
 Works in Node.js 20+ and in browsers, with or without a bundler (ESM).
 
-> Work in progress. This build trusts no checkpoint publisher yet, so no header chain is verified, and the checks of
-> documents answer `unverified` with the reason `not_implemented`.
+> Work in progress. This build trusts no checkpoint publisher yet, so no header chain is verified. Voting recovery
+> files are not read yet: the answer is `unverified` with the reason `not_implemented`.
 
 ```js
 import { loadCore } from 'origo-sdk';
@@ -45,7 +45,7 @@ console.log(contract.status, contract.reason, contract.facts?.parties);
 ## Numbers above 2^53
 
 Every 64-bit number is a `bigint`, both in what you pass and in what you get. A JSON server sends them as strings;
-convert them before `JSON.parse` could ever see a plain number:
+turn the strings into `bigint` with a reviver:
 
 ```js
 const proof = JSON.parse(text, (key, value) =>
@@ -55,3 +55,23 @@ const proof = JSON.parse(text, (key, value) =>
 BigInt('9007199254740993'); // 9007199254740993n
 Number('9007199254740993'); // 9007199254740992, one unit lost
 ```
+
+## Talk to a node
+
+`JsonRpcTransport` takes the place of the class of the same name in `@parano1d/sdk` 0.1.1 and fits its `RpcTransport`
+interface.
+
+```js
+import { JsonRpcTransport, StateChangedError } from 'origo-sdk';
+
+const rpc = new JsonRpcTransport('https://node.example/rpc'); // or http://127.0.0.1:<port> for your own node
+const info = await rpc.call('paranoid_getChainInfo', [], { signal: AbortSignal.timeout(5000) });
+```
+
+An integer above `Number.MAX_SAFE_INTEGER` (or below its negative) arrives as a `bigint`, where `@parano1d/sdk` rounds it.
+Smaller ones stay `number`, as do numbers written with a fraction or an exponent; strings are not touched. So a field can be
+either type: wrap it in `BigInt()` before arithmetic. `params` go through `JSON.stringify`, which refuses a `bigint`.
+
+Method names start with `paranoid_`. A call fails after 30 s or on an answer above 8 MiB; both limits are options. An error
+of the node is an `RpcError`, code -32041 is a `StateChangedError` (read the state again), and an answer that is not a
+matching JSON-RPC answer is a `ProtocolError`.

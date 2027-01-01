@@ -39,12 +39,15 @@ export const pause = (ms: number) => new Promise<void>((done) => setTimeout(done
 
 const running = new WeakMap<object, (whole: boolean) => void>();
 
+/** Ends the motion of this key where it is. Its play() answers false. */
+export const stop = (key: object) => running.get(key)?.(false);
+
 /**
  * Calls draw with 0…1 on every frame. A new call with the same key takes over where the old one stopped.
  * Answers true when it came to its end, false when something else took its place.
  */
 export function play(key: object, ms: number, draw: (t: number) => void): Promise<boolean> {
-  running.get(key)?.(false);
+  stop(key);
   return new Promise((done) => {
     let id = 0;
     let start: number | undefined;

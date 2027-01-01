@@ -33,6 +33,7 @@ export const REASON_TEXT: Record<Reason, string> = {
   recursive_proof: 'The recursive proof does not hold.',
   not_supported_here: 'This device or browser cannot run this check.',
   not_implemented: 'This check is not built yet.',
+  no_coins_named: 'The server named no coins here, so there was nothing to check.',
 };
 
 // Names of what was computed, not claims that it passed: a rejected result lists them too.

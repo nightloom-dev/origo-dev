@@ -3,6 +3,7 @@ import type { Core } from '../../contracts';
 import { loadCore as instantiate } from '../../core';
 
 export type * from '../../contracts';
+export * from './rpc';
 
 /** The module that the package ships, next to this file. Node cannot `fetch` a file, a browser has no file system. */
 async function ownWasm(): Promise<BufferSource> {

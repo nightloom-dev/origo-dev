@@ -38,5 +38,8 @@ export function startEngine(): Engine {
     checkTip: (onStage) => call('checkTip', [], onStage),
     checkAddress: (address) => call('checkAddress', [address]),
     checkDocument: (file) => call('checkDocument', [file]),
+    playLie: (lie) => call('playLie', [lie]),
+    freeze: (places) => call('freeze', [places]),
+    checkFrozen: (file) => call('checkFrozen', [file]),
   };
 }

@@ -1,0 +1,25 @@
+/* The font, the inks and the bare links, buttons and fields. The app and the landing page share them. */
+
+@font-face {
+  font-family: Archivo;
+  src: url(/fonts/archivo-latin-wght-normal.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  --olive: #7a7a00;
+  --ultramarine: #2b2be0;
+  --both: #151500;                                         /* olive multiplied by ultramarine */
+  --grey: #6f6f6f;
+  --paper: #ffffff;
+}
+
+::selection { background: var(--ultramarine); color: var(--paper); }
+
+a, button { color: var(--ultramarine); text-decoration: none; }
+button { font: inherit; letter-spacing: inherit; padding: 0; background: none; border: 0; cursor: pointer; }
+:is(.field, .address) input { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: inherit; color: var(--ultramarine); caret-color: var(--ultramarine); text-overflow: ellipsis; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--ultramarine); outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -12,7 +12,8 @@ import { digit, inked, one, ring, type OneCell, type ZeroCell } from '../../ui/d
 import { calm, curve, mix, part, SWELL } from '../../ui/motion';
 import { closing } from './closing';
 
-const OLIVE = '#7a7a00', ULTRAMARINE = '#2b2be0', PAPER = '#ffffff';
+export const OLIVE = '#7a7a00', ULTRAMARINE = '#2b2be0';
+const PAPER = '#ffffff';
 
 /** A place on the sheet, in device pixels. */
 export interface Box { x: number; y: number; w: number; h: number }

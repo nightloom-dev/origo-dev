@@ -15,6 +15,13 @@ const MAX_SLOTS: usize = 128;
 /// The root is taken from `block` only. Every slot must be a live coin of `owner`.
 pub fn verify_slots(block: &VerifiedBlock, owner: &Address, proof: &SlotProof) -> Verdict<CoinsFacts> {
     match check(block, owner, proof) {
+        // An empty list proves nothing and contradicts nothing: it is only what the server says.
+        Ok(facts) if facts.coins.is_empty() => Verdict::well_formed(
+            Reason::NoCoinsNamed,
+            &[],
+            &[Caveat::CoinsMayBeWithheld, Caveat::NewerBlocksMayBeWithheld],
+            facts,
+        ),
         Ok(facts) => {
             let header = block.header();
             let mut caveats = vec![Caveat::CoinsMayBeWithheld, Caveat::NewerBlocksMayBeWithheld];
@@ -42,7 +49,12 @@ fn check(block: &VerifiedBlock, owner: &Address, proof: &SlotProof) -> Result<Co
         return Err(Reason::TooLarge);
     }
     if proof.slots.is_empty() {
-        return Err(Reason::Malformed);
+        // Siblings of nothing are not an empty answer.
+        return if proof.siblings.is_empty() {
+            Ok(CoinsFacts { address: owner.to_bech32(), total: 0, coins: Vec::new() })
+        } else {
+            Err(Reason::Malformed)
+        };
     }
 
     let indices: Vec<u32> = proof.slots.iter().map(|slot| slot.slot_index).collect();

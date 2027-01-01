@@ -1,0 +1,74 @@
+# A Parano1d node, the read-only relay in front of it and the site. README.md in this directory says how to start them.
+name: origo
+
+services:
+  node:
+    build:
+      context: .
+      dockerfile: node.Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 45s
+    # The relay lives in the network namespace of this service, so its port is published here too. The RPC port must never
+    # be: whoever reaches it can use the wallet of the node and stop it.
+    ports:
+      - "9600:9600"
+      # Only for checks from this machine: visitors come through the site.
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - node-data:/data
+    ulimits:
+      nofile: 65536
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Healthy means that the node has caught up with the network. Until then it is "starting", for a day at most.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -sf -H 'Content-Type: application/json'
+          -d '{"jsonrpc":"2.0","id":1,"method":"paranoid_getNodeStatus","params":[]}'
+          http://127.0.0.1:9601 | grep -q '"synced":true'
+      interval: 30s
+      timeout: 10s
+      start_period: 24h
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  relay:
+    build:
+      context: ..
+      dockerfile: deploy/relay.Dockerfile
+    restart: unless-stopped
+    network_mode: "service:node"
+    environment:
+      # Visitors come through the proxy of the site, which writes their address into X-Forwarded-For.
+      RELAY_TRUST_PROXY: "1"
+    depends_on:
+      node:
+        condition: service_started
+        restart: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  site:
+    build:
+      context: ..
+      dockerfile: deploy/site.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - relay
+
+volumes:
+  node-data:
+  caddy-data:
