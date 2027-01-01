@@ -15,7 +15,7 @@ at once). A run cut short (power off, kill) or stopped by the limit goes on in t
 
 Slots = max_workers of machine.toml (workers + reviewers). Settings: [dispatch] in machine.toml
 (permission_mode, interval, worker_timeout, reviewer_timeout); models — [models], for a worker the task's label
-`model:<name>` wins. It takes only tasks with
+`model:<name>` wins, and [module_models] in .longhaul/verify.toml wins over both. It takes only tasks with
 `machine:<this>` and `module:<m>`, not decision; it keeps its own (metadata dispatch=1) and leaves the rest to
 the lead (dispatch=0 on an open task: the lead keeps it). A bd error postpones the decision to the next pass.
 Runs: .longhaul/tmp/dispatch/<id>.<role>.<n>.json (claude JSON with usage → `longhaul stats`).
@@ -47,7 +47,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lhlib import (ROOT, bd_json, bd_run, board_post, ci_state, common_dir, find_branch, git, github_author, load_profile,  # noqa: E402
-                   meta_of, notify_lead, project_db, reap, run, same_change, verify_mode, worktree_of)
+                   meta_of, notify_lead, project_conf, project_db, reap, run, same_change, verify_mode, worktree_of)
 
 DIR = ROOT / ".longhaul" / "tmp" / "dispatch"
 STATE = DIR / "state.json"
@@ -247,10 +247,16 @@ def start(p, st, tid, role, wt, extra="", prev=None, args=()):
     save(st)
 
 
+def pinned(t):
+    """The only model the workers of this task may run on: [module_models] of the project by its module; "" — any."""
+    models = project_conf()[0].get("module_models", {})
+    return next((models[m] for m in (x[7:] for x in t.get("labels") or [] if x.startswith("module:")) if m in models), "")
+
+
 def model_for(p, t, tid, role, wt):
     if role == "reviewer":
         return (run([str(ROOT / "scripts" / "hydrate"), "review-model", tid], cwd=wt)[1].split() or ["opus"])[0]
-    return next((l[6:] for l in t.get("labels") or [] if re.match(r"model:\w", l)), p["models"]["worker"])
+    return pinned(t) or next((l[6:] for l in t.get("labels") or [] if re.match(r"model:\w", l)), p["models"]["worker"])
 
 
 def result(job):
@@ -454,7 +460,8 @@ def fill(p, st):
                 bd_run(p, ["update", tid, "--status", "in_progress", "--assignee", actor], tries=1)
             start(p, st, tid, j["next"], j["wt"], j["extra"], j)
             free -= 1
-    stuck = lambda: any(j["role"] == "wait" for j in st["jobs"].values())  # no new tasks while a run waits  # noqa: E731
+    # no new tasks while a run waits; one that waits for the model of its module does not stop the others
+    stuck = lambda: any(j["role"] == "wait" and not j.get("pin") for j in st["jobs"].values())  # noqa: E731
     own = [i for i in mine if meta_of(i).get("dispatch") in ("1", 1) and i["id"] not in st["jobs"] and i["id"] not in off]
     lead = {i["id"] for i in mine if meta_of(i).get("dispatch") in ("0", 0)}
     # an interrupted cycle first (dispatcher restart): approved → land, review → reviewer, in_progress → worker;
@@ -718,15 +725,15 @@ def finish(p, job):
     revoke(p, job["run"])
 
 
-def routines(st, model):
+def routines(st, model, pin=False):
     """Routines that can take a run now, the least used in the last hour first: of the model's family («opus» for
-    `claude-opus-…`); no working one there — any."""
+    `claude-opus-…`); no working one there — any, but with `pin` none: the run waits for its model."""
     now = time.time()
     st["fires"] = [f for f in st.get("fires", []) if now - f[0] < 3600]
     used = Counter(rid for _, rid in st["fires"])
     shut = {rid: broken for rid, (until, broken) in st.get("shut", {}).items() if until > now}
     works = {m: [r for r in rs if not shut.get(r["id"])] for m, rs in ROUTINES.items()}
-    mine = next((rs for m, rs in works.items() if m in model and rs), None) or sum(works.values(), [])
+    mine = next((rs for m, rs in works.items() if m in model and rs), None) or ([] if pin else sum(works.values(), []))
     if len(st["fires"]) >= FIRES_ALL:
         return []
     return sorted((r for r in mine if r["id"] not in shut and used[r["id"]] < FIRES), key=lambda r: used[r["id"]])
@@ -746,11 +753,11 @@ def post(req):
             time.sleep(pause)
 
 
-def fire(p, st, model, token):
+def fire(p, st, model, token, pin=False):
     """Start a session: {"session", "url", "model"}; {} — the answer is lost, the session may have started (wait for its `start`);
     None — no routine took the run."""
     text = json.dumps({"text": f"Запуск: {p['cloud']['gate'].rstrip('/')}#{token}"}).encode()
-    for r in routines(st, model):
+    for r in routines(st, model, pin):
         req = urllib.request.Request(f"{API}/v1/claude_code/routines/{r['id']}/fire", text, {
             "Authorization": f"Bearer {r['token']}", "anthropic-version": "2023-06-01", "Content-Type": "application/json",
             "User-Agent": "longhaul"})
@@ -792,12 +799,13 @@ def fire(p, st, model, token):
 
 
 def start_cloud(p, st, tid, role, wt, extra, prev):
-    if not routines(st, prev.get("model") or ""):
+    if not routines(st, prev.get("model") or "", prev.get("pin")):
         return hold(st, tid, role, wt, extra, prev, "свободной задачи claude.ai", prev.get("model") or "")
     if not pull(wt) or not author():
         return hold(st, tid, role, wt, extra, prev, "ответа GitHub")
     t = task(p, tid)
     model, key = model_for(p, t, tid, role, wt), f"{tid}.{role}"
+    prev = dict(prev, pin=role == "worker" and bool(pinned(t)))
     n = st["runs"].get(key, 0) + 1
     h, token = grant(p, role, task=tid, branch=git("-C", str(wt), "rev-parse", "--abbrev-ref", "HEAD"), model=model, n=n,
                      extra=extra.strip() if role == "worker" else "")
@@ -806,7 +814,7 @@ def start_cloud(p, st, tid, role, wt, extra, prev):
            "rejects": int(meta_of(t).get("review_rejects") or 0), "extra": extra, "resumes": prev.get("resumes", 0)}
     st["runs"][key], st["jobs"][tid] = n, job
     save(st)  # before the request: a restart in the middle waits for this run, not starts another
-    got = fire(p, st, model, token)
+    got = fire(p, st, model, token, prev["pin"])
     if got is None:
         revoke(p, h)
         st["runs"][key] = n - 1

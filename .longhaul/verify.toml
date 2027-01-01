@@ -108,6 +108,15 @@ verify = "ci"         # ci: воркер — verify --fast и push, полный
 neighbor_timeout = 4  # ч: сосед молчит дольше — вопрос уходит людям (to:human)
 contracts = ["src/contracts/", "crates/contracts/"]  # правка: land сообщает соседу; при gates = true — только с его peer_approve
 
+# Модель воркеров по модулю, сильнее метки `model:` и `[models] worker`. В облаке, когда её задача claude.ai не работает, запуск
+# ждёт, а не уходит на другую модель. Весь фронтенд — только Opus: решение naezo 01.01.2027.
+[module_models]
+ui = "opus"
+site = "opus"
+landing = "opus"
+docscreens = "opus"
+engine = "opus"
+
 # Тяжёлое — только в CI (при verify = "ci"): хук guard отказывает Bash-командам Claude вне CI ($CI пуст), если
 # команда или тело npm-скрипта, который она запускает (`npm test`, `npm run e2e`), совпала с шаблоном из `deny`
 # (регэксп Python; текст в кавычках не считается). `scripts/verify --local` Claude запрещён всегда. Человек в
