@@ -57,7 +57,8 @@ function paymentView(verdict: Verdict<PaymentFacts>, facts: PaymentFacts, trust:
   const line = (name: string, text: string): SheetLine => ({ name, text, ink });
   const checked: SheetLine[] = verdict.checked.map((check) => ({ name: CHECK_TEXT[check], text: 'holds', ink: proven ? 'proven' : 'device' }));
   if (!proven && reason) {
-    const text = REASON_TEXT[reason] + (other ? ' The receipt may come from a branch that lost.' : '');
+    // "Another block" holds only as far as the checkpoint does, so this names who signed it.
+    const text = REASON_TEXT[reason] + (other ? ` ${checkedFrom(trust)} The receipt may come from a branch that lost.` : '');
     checked.push({ name: CHECK_TEXT.main_chain, text, ink: 'device' });
   }
 
