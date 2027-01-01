@@ -42,6 +42,8 @@ services:
       dockerfile: deploy/relay.Dockerfile
     restart: unless-stopped
     network_mode: "service:node"
+    environment:
+      RELAY_TRUST_PROXY: ${RELAY_TRUST_PROXY:-0}
     depends_on:
       node:
         condition: service_started

@@ -25,7 +25,7 @@ const MAX_COUNT: u64 = 4096;
 const MATURITY: u64 = 18;
 /// Headers asked of the node at the same time, over all requests.
 const PARALLEL: usize = 16;
-/// About 20 MB of memory.
+/// About 35 MB of memory.
 const CACHED: usize = 65_536;
 
 type Header = [u8; HEADER_BYTES];

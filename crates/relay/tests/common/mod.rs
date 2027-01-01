@@ -16,6 +16,7 @@ pub async fn serve(app: Router) -> String {
         listener,
         app,
         std::future::pending(),
+        Duration::from_secs(30),
         Duration::ZERO,
     ));
     format!("http://{address}")

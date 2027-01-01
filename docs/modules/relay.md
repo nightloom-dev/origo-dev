@@ -16,7 +16,8 @@ HTTP paths of the contract.
 Settings from the environment: `RELAY_LISTEN` (`127.0.0.1:8787`), `RELAY_NODE` (`http://127.0.0.1:9601`),
 `RELAY_TRUST_PROXY` (`1` takes the client address from `X-Forwarded-For`).
 
-Limits: 600 requests a minute from one address; 16 slot proofs at the node and waiting for it, also those of `/rpc`.
+Limits: 600 requests a minute from one address; 16 slot proofs at the node and waiting for it, also those of `/rpc`;
+30 seconds to send the headers of a request, after which the connection is closed, an idle one too.
 
 ## Depends on
 
