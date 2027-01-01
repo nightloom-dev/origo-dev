@@ -184,6 +184,16 @@ fn with_its_block_the_receipt_is_verified() {
 }
 
 #[test]
+fn a_block_proven_by_the_history_step_needs_no_trust_in_a_checkpoint() {
+    let receipt = receipt();
+    let header = *block(HEIGHT, receipt.root, TIME, 18).header();
+    let proven = VerifiedBlock::from_checked_header(header, Trust::HistoryStep { height: HEIGHT });
+    let verdict = verify_payment_receipt(&receipt.bytes, Some(&proven));
+    assert_eq!((verdict.status, verdict.reason), (Status::Verified, None));
+    assert_eq!(verdict.not_checked, [Caveat::MayBeSpent]);
+}
+
+#[test]
 fn another_block_does_not_verify_the_receipt() {
     let receipt = receipt();
     for other in [
@@ -307,6 +317,7 @@ fn token_and_trade_receipts_are_not_called_forgeries() {
         let mut bytes = vec![0x02];
         bytes.extend(4u64.to_le_bytes());
         bytes.extend(magic);
+        assert_eq!(detect_document(&bytes), DocumentKind::PaymentReceipt);
         let verdict = verify_payment_receipt(&bytes, None);
         assert_eq!(
             (verdict.status, verdict.reason),
