@@ -1,6 +1,9 @@
 //! No real recovery file exists, so these are made up around a contract built by the network's own code.
 
-use contracts::{Caveat, Check, DocumentKind, Reason, Status};
+mod common;
+
+use common::assert_well_formed_contract;
+use contracts::{Caveat, DocumentKind, Reason, Status};
 use documents::{decode_voting_recovery, detect_document};
 use noid_poseidon2b::primitives::Address;
 use noid_tx::experimental_object::ObjectOpening;
@@ -42,14 +45,7 @@ fn a_vault_in_any_attachment_gives_the_unlock_block_and_the_return_address() {
     for file in attached(&raw(&vault())) {
         assert_eq!(detect_document(&file), DocumentKind::VotingRecovery);
         let verdict = decode_voting_recovery(&file);
-        assert_eq!(
-            (verdict.status, verdict.reason),
-            (Status::WellFormed, Some(Reason::NoVerifiedBlock))
-        );
-        assert_eq!(
-            verdict.checked,
-            [Check::DocumentForm, Check::ContractAddress]
-        );
+        assert_well_formed_contract(&verdict);
         assert_eq!(verdict.not_checked, [Caveat::MainChainNotChecked]);
         // Nothing of the rest of the file is in the answer.
         let answer = serde_json::to_string(&verdict).unwrap();
