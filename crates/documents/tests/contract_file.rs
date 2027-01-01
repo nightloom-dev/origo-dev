@@ -1,6 +1,9 @@
 //! Contract files built with the network's own code, then changed one field or one byte at a time.
 
-use contracts::{Check, ContractFacts, DocumentKind, Reason, Status};
+mod common;
+
+use common::assert_well_formed_contract;
+use contracts::{ContractFacts, DocumentKind, Reason, Status};
 use documents::{decode_contract, detect_document};
 use noid_poseidon2b::primitives::Address;
 use noid_tx::experimental_object::ObjectOpening;
@@ -45,14 +48,7 @@ fn bytes_hex_text_and_wallet_json_are_the_same_contract() {
     assert_eq!(raw.len(), 699);
     let text = hex::encode(&raw);
     let verdict = decode_contract(&raw);
-    assert_eq!(
-        (verdict.status, verdict.reason),
-        (Status::WellFormed, Some(Reason::NoVerifiedBlock))
-    );
-    assert_eq!(
-        verdict.checked,
-        [Check::DocumentForm, Check::ContractAddress]
-    );
+    assert_well_formed_contract(&verdict);
     for file in [
         raw.clone(),
         format!("{text}\n").into_bytes(),
