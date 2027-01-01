@@ -30,14 +30,14 @@ const DRAIN = curve(.3, .05, .45, 1);                      // water leaving: fas
 // ---------------------------------------------------------------- time
 
 // Every scene has up to three beats: somebody says something, it stands there long enough to be read, your device answers.
-// A beat is [how long it lasts on the way there, and how long on the way back or for whoever is already called further], in ms.
+// A beat is how long it lasts, in ms: [on the way there, for a hand that pushes on meanwhile, on the way back].
 export const BEATS = [
-  [[1350, 800], [750, 40], [1500, 500]],                   // the number becomes a table | a server says all of it | your device goes through it
-  [[1300, 800], [900, 40], [1450, 850]],                   // the last zero takes the screen | so says the wallet | the other digits come back
-  [[1600, 900], [950, 40], [1350, 650]],                   // twenty-one minutes | the nodes know them | they forget, the receipt does not
-  [[1300, 850], [150, 40], [1000, 350]],                   // two stay | that is the news | who they are
-  [[1400, 850], [150, 40], [1000, 350]],                   // one | that is the news | how its lock works
-  [[1950, 1050]],                                          // the one closes into a zero
+  [[1350, 850, 800], [750, 40, 40], [1500, 950, 500]],     // the number becomes a table | a server says all of it | your device goes through it
+  [[1300, 800, 800], [900, 40, 40], [1450, 900, 850]],     // the last zero takes the screen | so says the wallet | the other digits come back
+  [[1600, 1000, 900], [950, 40, 40], [1350, 850, 650]],    // twenty-one minutes | the nodes know them | they forget, the receipt does not
+  [[1300, 800, 850], [150, 40, 40], [1000, 600, 350]],     // two stay | that is the news | who they are
+  [[1400, 900, 850], [150, 40, 40], [1000, 600, 350]],     // one | that is the news | how its lock works
+  [[1950, 1200, 1050]],                                    // the one closes into a zero
 ];
 export const LENGTH = BEATS.map(beats => beats.reduce((sum, [ms]) => sum + ms, 0));
 export const ANSWER = BEATS.map(beats => beats.slice(0, -1).reduce((sum, [ms]) => sum + ms, 0));        // when the last beat begins
