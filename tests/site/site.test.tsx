@@ -37,6 +37,9 @@ function open(answer: Outcome<AddressResult> | Promise<Outcome<AddressResult>> =
     checkTip: vi.fn<Engine['checkTip']>(async () => fail('server_down')),
     checkAddress: vi.fn<Engine['checkAddress']>(async () => answer),
     checkDocument: vi.fn<Engine['checkDocument']>(async () => file),
+    playLie: vi.fn<Engine['playLie']>(async () => fail('server_down')),
+    freeze: vi.fn<Engine['freeze']>(async () => fail('server_down')),
+    checkFrozen: vi.fn<Engine['checkFrozen']>(async () => fail('server_down')),
   };
   render(<Site engine={engine} documents={({ result }) => <p>Document: {result.kind}</p>} />);
   return { engine, user: userEvent.setup() };

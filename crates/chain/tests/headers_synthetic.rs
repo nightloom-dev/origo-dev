@@ -252,6 +252,8 @@ fn each_broken_rule_has_its_own_code() {
     // A slot space that had to grow and did not.
     assert_eq!(changed(ANCHOR + 1, true, |h| h.log_slots = LOG_SLOTS), Reason::SlotSpace);
 
+    // Nothing follows the last header, so only its work speaks for its contents.
+    assert_eq!(changed(usual().len() - 1, false, |h| h.state_root[0] ^= 1), Reason::ProofOfWork);
     // A nonce that does not meet the target.
     let mut unmined = usual()[above].nonce;
     assert_eq!(

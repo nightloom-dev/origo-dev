@@ -17,6 +17,7 @@ export const HIDDEN: readonly string[] = [
   'items',
   'is-it-an-exchange',
   'ask-my-wallet',
+  'hidden-coin',
   'table-price',
   '@name',
 ];

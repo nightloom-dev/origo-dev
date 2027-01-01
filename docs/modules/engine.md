@@ -3,7 +3,7 @@
 - Owner: naezo (see OWNERS)
 - Paths: `src/modules/engine/`, `tests/engine/`
 - Contracts: `contracts/relay-http.md`, `Engine` in `src/contracts`
-- Related ADRs: ADR-0005, ADR-0007, ADR-0009
+- Related ADRs: ADR-0005, ADR-0007, ADR-0009, ADR-0010
 
 ## Purpose
 
@@ -28,6 +28,8 @@ src/contracts, src/core.
 - `checkTip` reports a stage only when it ran: with a chain that is ready only `tip` comes. Its cost is the request for the
   tip plus the cost of the chain, measured when the chain was checked. Bytes are those of the bodies after decompression.
 - A failure of the server is `ok: false`, never a verdict. Addresses never go to the console.
+- `playLie` spoils real data and lets the core judge it; `freeze` and `checkFrozen` write and read a proof that needs no
+  server. Until they are built they answer `core_failed`.
 - A contract is readable without a server: when the server fails, `checkDocument` returns the verdict of the contract with
   `coins: null`. `trust` of a contract is the trust of its coins, or `null`.
 - A receipt whose block could not be looked up stays `well_formed` with `trust: null` when the headers do not pass the check or

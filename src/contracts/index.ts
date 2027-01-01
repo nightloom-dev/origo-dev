@@ -28,6 +28,7 @@ export const REASONS = [
   'recursive_proof',
   'not_supported_here',
   'not_implemented',
+  'no_coins_named',
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
@@ -203,6 +204,51 @@ export type DocumentResult = (
   | { kind: 'unknown' }
 ) & { trust: Trust | null };
 
+/** A forgery made from real data. The screen gives the address or the file. */
+export type Lie =
+  /** `said` is the balance to claim; without it the engine picks a larger one. */
+  | { kind: 'inflated_balance'; address: string; said?: bigint }
+  | { kind: 'forged_receipt'; file: Uint8Array }
+  | { kind: 'changed_terms'; file: Uint8Array }
+  | { kind: 'weaker_chain' };
+
+/** What was spoiled: the real value and the one the lie says. */
+export type LieChange =
+  | { what: 'balance' | 'payment'; real: bigint; said: bigint }
+  | { what: 'terms'; real: { deadline: bigint; address: string }; said: { deadline: bigint; address: string } }
+  | { what: 'state_root'; height: bigint; real: string; said: string };
+
+export interface LieResult {
+  /** The verdict on the real data, before anything was spoiled. */
+  honest: Verdict<unknown>;
+  trust: Trust | null;
+  /** `null` when the real data is not `verified`: there is no truth to compare with. */
+  played: {
+    change: LieChange;
+    /** The verdict of the core on the spoiled data. `verified` only when `said` equals `real`. */
+    verdict: Verdict<unknown>;
+    /** Measured, never estimated. */
+    milliseconds: number;
+  } | null;
+}
+
+export interface FrozenResult {
+  verdict: Verdict<{ stateRoot: string; total: bigint }>;
+  trust: Trust | null;
+  /** What the file says, also when it is refused; `null` when it cannot be read. Proven only when `verdict` is `verified`. */
+  says: { height: bigint; time: bigint; stateRoot: string; total: bigint } | null;
+  /** `name` is the word of whoever made the file, `said` the sum of its amounts. */
+  places: { name: string; address: string; said: bigint; coins: Verdict<CoinsFacts> }[];
+}
+
+export interface Frozen {
+  /** The file to save, `null` when its own check did not end in `verified`. */
+  file: Uint8Array | null;
+  result: FrozenResult;
+  /** Addresses without coins: there is nothing to prove about them. */
+  leftOut: string[];
+}
+
 /** What screens call. Runs in a Web Worker: fetches from the relay and checks with the core. */
 export interface Engine {
   /** Loads the core. Screens call it once to show that this device can check. */
@@ -211,4 +257,10 @@ export interface Engine {
   checkTip(onStage?: (stage: TipStage) => void): Promise<Outcome<TipResult>>;
   checkAddress(address: string): Promise<Outcome<AddressResult>>;
   checkDocument(file: Uint8Array): Promise<Outcome<DocumentResult>>;
+  /** Spoils real data on this device and lets the core judge it. */
+  playLie(lie: Lie): Promise<Outcome<LieResult>>;
+  /** Makes a file that proves what these addresses hold at the newest block. */
+  freeze(places: { name: string; address: string }[]): Promise<Outcome<Frozen>>;
+  /** Checks such a file. Makes no request. */
+  checkFrozen(file: Uint8Array): Promise<Outcome<FrozenResult>>;
 }
