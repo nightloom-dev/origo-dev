@@ -1,6 +1,6 @@
 //! Boundaries between modules.
 //! The graph: direct dependencies (normal, build, dev; all targets) of every workspace crate, from `cargo tree`.
-//! A module is a workspace crate except `contracts` and `arch-tests`.
+//! A module is a workspace crate except `contracts`, `arch-tests` and `wasm`, which only joins the modules into one file.
 
 #[cfg(test)]
 mod tests {
@@ -9,6 +9,8 @@ mod tests {
 
     const CONTRACTS: &str = "contracts";
     const SELF: &str = "arch-tests";
+    /// The crate that exports the modules to JavaScript. It may depend on all of them; nobody may depend on it.
+    const COMPOSITION: &str = "wasm";
 
     /// Workspace crate -> its direct dependencies.
     fn graph() -> BTreeMap<String, BTreeSet<String>> {
@@ -46,7 +48,7 @@ mod tests {
         let g = graph();
         let bad: Vec<String> = g
             .iter()
-            .filter(|(m, _)| *m != CONTRACTS && *m != SELF)
+            .filter(|(m, _)| *m != CONTRACTS && *m != SELF && *m != COMPOSITION)
             .flat_map(|(m, deps)| {
                 deps.iter()
                     .filter(|d| g.contains_key(*d) && *d != CONTRACTS)
@@ -61,5 +63,32 @@ mod tests {
         let g = graph();
         let bad: Vec<&String> = g[CONTRACTS].iter().filter(|d| g.contains_key(*d)).collect();
         assert!(bad.is_empty(), "contracts depends on workspace crates: {bad:?}");
+    }
+
+    /// A verified block may be created only where headers are checked. Test code is free to create one.
+    #[test]
+    fn only_header_checks_create_a_verified_block() {
+        let crates = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        let mut bad = Vec::new();
+        for entry in std::fs::read_dir(crates).expect("crates/") {
+            let dir = entry.expect("a directory entry").path();
+            let name = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            if ["chain", "history", CONTRACTS, SELF].contains(&name.as_str()) {
+                continue;
+            }
+            let mut queue = vec![dir.join("src")];
+            while let Some(path) = queue.pop() {
+                if path.is_dir() {
+                    queue.extend(std::fs::read_dir(&path).expect("a source directory").map(|e| e.expect("an entry").path()));
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).expect("a source file");
+                    let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+                    if code.contains("from_checked_header") {
+                        bad.push(path.display().to_string());
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "a verified block is created outside the header checks: {bad:?}");
     }
 }

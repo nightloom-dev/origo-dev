@@ -1,6 +1,14 @@
 # Who owns which module. Filled in during M0, changed only by people.
 # Format: <module> <machine> <path> [<path>...]   (a directory ends with /)
 # A worker branch <module>/<id> may change only paths of its own machine and shared ones (not listed here).
-#
-# api   naezo  src/modules/api/ tests/api/
-# web   artem  src/modules/web/ tests/web/
+
+chain       naezo  crates/chain/
+history     naezo  crates/history/
+wasm        naezo  crates/wasm/ src/core/
+engine      naezo  src/modules/engine/ tests/engine/
+ui          naezo  src/ui/
+site        naezo  src/modules/site/ src/app/ tests/site/
+documents   artem  crates/documents/
+relay       artem  crates/relay/ deploy/
+docscreens  artem  src/modules/docscreens/ tests/docscreens/
+sdk         artem  src/modules/sdk/ tests/sdk/

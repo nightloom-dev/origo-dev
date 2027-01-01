@@ -1,0 +1,49 @@
+{
+  "reason": [
+    "malformed",
+    "too_large",
+    "unsupported_version",
+    "checkpoint_signature",
+    "checkpoint_mismatch",
+    "broken_chain",
+    "proof_of_work",
+    "difficulty_target",
+    "header_time",
+    "slot_space",
+    "block_mismatch",
+    "state_root",
+    "owner_mismatch",
+    "slot_indices",
+    "merkle_path",
+    "summary_mismatch",
+    "no_verified_block",
+    "contract_commitment",
+    "contract_call",
+    "recursive_proof",
+    "not_supported_here",
+    "not_implemented"
+  ],
+  "check": [
+    "checkpoint_signature",
+    "history_step",
+    "header_links",
+    "header_rules",
+    "state_root",
+    "ownership",
+    "document_form",
+    "inclusion",
+    "main_chain",
+    "contract_address",
+    "contract_call",
+    "recursive_proof"
+  ],
+  "caveat": [
+    "coins_may_be_withheld",
+    "newer_blocks_may_be_withheld",
+    "block_not_final",
+    "trusts_checkpoint",
+    "main_chain_not_checked",
+    "may_be_spent",
+    "recursive_proof_not_checked"
+  ]
+}

@@ -1,0 +1,9 @@
+[package]
+name = "chain"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+contracts.workspace = true
+noid_chain = { path = "../../vendor/noid_chain" }
+noid_poseidon2b = { path = "../../vendor/noid_poseidon2b" }
