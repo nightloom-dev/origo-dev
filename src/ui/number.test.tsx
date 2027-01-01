@@ -3,23 +3,18 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { StrictMode, createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BigNumber, type NumberHandle, SmallNumber, shares } from '.';
+import { stubResizeObserver, watching } from './testing';
 
 let reduced = false;
 let size = { w: 1440, h: 252 };
-const watching = new Set<() => void>();
 
 beforeEach(() => {
   reduced = false;
   size = { w: 1440, h: 252 };
-  watching.clear();
   vi.useFakeTimers();
   // jsdom has no media queries, no layout and nothing that watches it.
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
-  vi.stubGlobal('ResizeObserver', class {
-    constructor(private changed: () => void) {}
-    observe() { watching.add(this.changed); }
-    disconnect() { watching.delete(this.changed); }
-  });
+  stubResizeObserver();
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => size.w);
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => size.h);
   document.documentElement.style.setProperty('--m', '32px');

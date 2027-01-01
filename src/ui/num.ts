@@ -27,6 +27,7 @@ interface Ink {
   c: string; size: number; from: number; to: number; olive: number; wet: number; goal: number; y: number;
   past?: boolean;                                          // it was falling in front of the captions when it was replaced
   lie?: boolean;
+  met?: boolean;                                           // the device found the same digit in a false number
 }
 interface Place { w: number; g: number; from: [number, number]; to: [number, number]; ink: Ink[] }
 
@@ -51,6 +52,7 @@ export class Big {
   private turn = 0;
   private room = { x: 0, w: 1, h: 1, tall: 1 };
   private past = false;
+  private faded = false;
   private soaking = 0;
   private wake?: () => void;
 
@@ -104,6 +106,7 @@ export class Big {
         l.from = l.size;
         l.to = 0;
         l.goal = l.wet;
+        l.met = false;
       }
       if (!to?.c) continue;
       const olive = mine ? 0 : 1, same = cell.ink.find((l) => l.c === to.c && !l.y && l.olive === olive);
@@ -173,7 +176,7 @@ export class Big {
       const l = this.cells[i]?.ink.find((l) => l.to);
       if (!l) continue;
       l.lie = a[i]?.c !== b[i]?.c;
-      if (!l.lie) { l.goal = 1; this.soak(); await this.wait(60); }
+      if (!l.lie) { l.met = true; l.goal = this.faded ? 0 : 1; this.soak(); await this.wait(60); }
     }
     if (!alive()) return;
     await this.wait(120);
@@ -192,6 +195,14 @@ export class Big {
       for (const l of found) l.size = SWELL(part(t, .5, 1));
       this.draw();
     });
+  }
+
+  // The answer about a false number is old: the digits that were right give their black back, the false ones stay fallen.
+  set old(on: boolean) {
+    if (on === this.faded) return;
+    this.faded = on;
+    for (const cell of this.cells) for (const l of cell.ink) if (l.met) l.goal = on ? 0 : 1;
+    this.soak();
   }
 
   // A pause that another number or the end of this one cuts short, so no timer is left behind.

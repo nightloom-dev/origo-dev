@@ -17,6 +17,7 @@ export { BigNumber, SmallNumber, type NumberHandle } from './number';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
 export type { SearchHandle } from './search';
+export { ProofAction, Sheet, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow } from './sheet';
 export { createStore } from './store';
 export { Words } from './words';
 

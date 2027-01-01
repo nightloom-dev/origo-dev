@@ -10,18 +10,15 @@ export type NumberHandle = Pick<Big, 'pull' | 'rest' | 'again' | 'most'>;
 /** A whole number as text. Several numbers in one line come from `shares` and need words for a screen reader. */
 type Said = { number: string; label?: string } | { number: Cell[]; label: string };
 
-type BigNumberProps = {
+/** What the big number says and how much of it is checked. */
+export type NumberWords = {
   /** Nothing is written under the first digit, so a false one may fall all the way. */
   free?: boolean;
-  /** The two plates stand apart. */
-  apart?: boolean;
-  /** The full height, while scrolling makes the box lower. */
-  tall?: number;
-  ref?: Ref<NumberHandle>;
 } & (
   | (Said & {
       truth?: undefined;
       onFall?: undefined;
+      old?: undefined;
       /** All of it is checked on this device. Only this makes the number black. */
       proven?: boolean;
       /** How much of it is checked, from 0 to 1. */
@@ -38,6 +35,8 @@ type BigNumberProps = {
       truth: string;
       /** The first false digit gives way. */
       onFall?: () => void;
+      /** The answer is old: no digit is black, and the false ones stay fallen. */
+      old?: boolean;
       proven?: undefined;
       share?: undefined;
       mine?: undefined;
@@ -45,11 +44,19 @@ type BigNumberProps = {
     }
 );
 
+type BigNumberProps = NumberWords & {
+  /** The two plates stand apart. */
+  apart?: boolean;
+  /** The full height, while scrolling makes the box lower. */
+  tall?: number;
+  ref?: Ref<NumberHandle>;
+};
+
 // As much ink as a number can take while the last word is not said. Above it the olive edge gets too thin to see on a phone.
 const ALMOST = .85;
 
 /** The number of a screen. It fills its box from margin to margin. */
-export function BigNumber({ number, label, truth, onFall, proven = false, share = 0, mine = false, keep = false, free = false, apart = false, tall, ref }: BigNumberProps) {
+export function BigNumber({ number, label, truth, onFall, old = false, proven = false, share = 0, mine = false, keep = false, free = false, apart = false, tall, ref }: BigNumberProps) {
   const [big] = useState(() => new Big());
   const holder = useRef<HTMLSpanElement>(null);
   const shown = useRef<string>(undefined);
@@ -92,11 +99,12 @@ export function BigNumber({ number, label, truth, onFall, proven = false, share 
       else void big.show(typeof number === 'string' ? cut(whole(number)) : number, { proven, keep, mine, ms });
       shown.current = key;
     }
+    big.old = old;
     big.free = free;                                       // after the number: what is leaving still falls where it could
     if (truth === undefined && (proven || !keep)) big.check(proven || mine ? 1 : clamp(share || 0, 0, ALMOST));
     if (apart !== opened.current) void big.rest(apart, first ? 0 : undefined);
     opened.current = apart;
-  }, [big, key, number, truth, proven, share, mine, keep, free, apart]);
+  }, [big, key, number, truth, proven, share, mine, keep, old, free, apart]);
 
   return (
     <span className="big" ref={holder}>
