@@ -22,3 +22,7 @@ codegen-units = 1
 opt-level = 3
 panic = "abort"
 strip = true
+
+# The tests hash megabytes. Without optimization this one crate takes most of their time.
+[profile.dev.package.noid_poseidon2b]
+opt-level = 3
