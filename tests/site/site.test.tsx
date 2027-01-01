@@ -292,7 +292,10 @@ describe('file', () => {
 
   test('that is not a document leaves the reader where they are and says so', async () => {
     window.history.replaceState(null, '', '#lab');
-    open(undefined, ok({ kind: 'unknown', trust: null }));
+    const { engine } = open(undefined, ok({ kind: 'unknown', trust: null }));
+    engine.checkFrozen.mockResolvedValue(ok({
+      verdict: { status: 'unverified', reason: 'not_supported_here', block: null, checked: [], notChecked: [], facts: null }, trust: null, says: null, places: [],
+    }));
     drop();
     await screen.findByText(/This is not a receipt or a contract/);
     expect(window.location.hash).toBe('#lab');

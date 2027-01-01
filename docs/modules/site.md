@@ -3,7 +3,7 @@
 - Owner: naezo (see OWNERS)
 - Paths: `src/modules/site/`, `src/app/`, `tests/site/`
 - Contracts: `Engine` in `src/contracts`
-- Related ADRs: ADR-0006, ADR-0009
+- Related ADRs: ADR-0006, ADR-0009, ADR-0010
 
 ## Purpose
 
@@ -33,11 +33,20 @@ src/contracts, src/ui.
   proven at the same block: between two blocks a coin can move from one address to another. An address that fails is named,
   and the sum of the others stays, in olive. A false proof is told before any other failure. A tip that comes during the wait
   starts a check when the wait is over. Only `checkAddress` goes out, and a note has no way into it.
-- A new screen takes `ScreenProps` and goes into `SCREENS` in `index.tsx`. `Plain` holds the screens that do not use `Sheet` yet.
+- "Take it with you" (`take.tsx`) is the last group of the portfolio. One answer of `Engine.freeze` makes the frozen proof, the
+  certificate, the saved page and the table (`save.ts`), and it is used again until the block or the places change. Nothing is
+  saved unless all of it is verified. Addresses without coins are named as left out. The table has exact amounts and no price.
+- A vault file (`vaultfile.ts`) holds what the storage holds, under a password: PBKDF2 and AES-GCM of the browser. Opening one
+  only adds to what is here. It goes through `store.keep`, so the same checks as for any other data apply.
+- Frozen proof is `proof.tsx`. The names of places are the words of the author of the file, and the screen says so.
+- A new screen takes `ScreenProps` and goes into `SCREENS` in `index.tsx`, unless a dropped file opens it. `Plain` holds the screens that do not use `Sheet` yet.
 - A file opens its own screen and lives in memory until the page is closed: the receipt of a payment on `#receipts`; a
-  contract, its receipt and the recovery details of a vote on `#contract`. It never gets into the page address or the
-  storage by itself. A receipt that was kept and then removed is forgotten on the way to another screen.
-- The shell checks a file to learn its kind. `#receipts` gets the bytes and checks them again; `#contract` gets the result.
+  contract, its receipt and the recovery details of a vote on `#contract`; a frozen proof on `#proof`; a vault file on
+  `#portfolio`, where it waits for its password. What is neither a receipt nor a contract is tried as a frozen proof. It never
+  gets into the page address or the storage by itself. A receipt that was kept and then removed is forgotten on the way to
+  another screen.
+- The shell checks a file to learn its kind. `#receipts` gets the bytes and checks them again; `#contract` and `#proof` get the
+  result.
 - Only `src/app` may import the document screens and pass them in.
 - Name (`name.tsx`) and Vaults (`vaults.tsx`, one file for each tab in `vaults/`) get all their data as props and ask nobody.
   They are not in `SCREENS`, so they are not in the build either, and their addresses open Check. To show one: find a source,

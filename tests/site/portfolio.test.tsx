@@ -78,7 +78,9 @@ describe('the list', () => {
     const { checkAddress } = open(async () => fail('server_down'));
     await said('You watch no address yet.');
     await said('Add one below. It stays in this browser, and nobody learns about it.');
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Places' })).toBeNull();
+    // All there is to take is a vault file to bring back.
+    expect(within(screen.getByRole('table', { name: 'Bring it all back' })).getAllByRole('row')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Erase everything' })).toBeNull();
     expect(checkAddress).not.toHaveBeenCalled();
   });
