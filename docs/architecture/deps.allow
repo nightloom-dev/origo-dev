@@ -26,3 +26,6 @@ jsdom ADR-0006
 @testing-library/react ADR-0006
 @testing-library/user-event ADR-0006
 ed25519-dalek ADR-0007
+axum ADR-0008
+tokio ADR-0008
+hyper-util ADR-0008
