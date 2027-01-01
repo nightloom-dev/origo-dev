@@ -1,105 +1,32 @@
-import { useEffect, useState, type ComponentType } from 'react';
-import type { AddressResult, DocumentResult, Engine, FailureCode, Outcome } from '../../contracts';
-import { VerdictCard, formatAmount, formatCount, formatNoid, useNow } from '../../ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { ScreenProps } from '../../ui';
 
-// None of these says anything about the data: nothing was checked.
-const FAILURE_TEXT: Record<FailureCode, string> = {
-  server_down: 'The server cannot be reached.',
-  server_busy: 'The server is busy.',
-  server_answer: 'The server sent an answer that cannot be read.',
-  bad_address: 'This is not a valid address.',
-  core_failed: 'The check could not run on this device.',
-};
-
-function Pending({ outcome }: { outcome: Outcome<unknown> | null }) {
-  if (!outcome) return <p aria-live="polite">Checking…</p>;
-  if (outcome.ok) return null;
+/** The place of a screen that does not stand on `Sheet` yet. */
+export function Plain({ children }: { children: ReactNode }) {
   return (
-    <section aria-live="polite">
-      <h2>{FAILURE_TEXT[outcome.code]}</h2>
-      <p>Nothing was checked. Send it again to retry.</p>
-    </section>
+    <div className="sheet" style={{ padding: '0 var(--m) 96px', overflowWrap: 'anywhere' }}>
+      {children}
+    </div>
   );
 }
 
-/** Checks the coins of an address once. Mount it again to check again. */
-export function AddressScreen({ engine, address }: { engine: Engine; address: string }) {
-  const [outcome, setOutcome] = useState<Outcome<AddressResult> | null>(null);
+/** Says whether this device can check anything at all. */
+export function CheckScreen({ engine }: ScreenProps) {
+  const [core, setCore] = useState('Loading the verifier…');
   useEffect(() => {
-    let current = true;
-    void engine.checkAddress(address).then((answer) => {
-      if (current) setOutcome(answer);
+    void engine.ready().then((outcome) => {
+      setCore(
+        outcome.ok
+          ? `The verifier runs on this device (${Math.round(outcome.value.wasmBytes / 1024)} KB).`
+          : `The verifier did not start: ${outcome.detail}`,
+      );
     });
-    return () => {
-      current = false;
-    };
-  }, [engine, address]);
+  }, [engine]);
   return (
-    <>
-      <p>
-        <code>{address}</code>
-      </p>
-      <Pending outcome={outcome} />
-      {outcome?.ok && <Coins result={outcome.value} />}
-    </>
-  );
-}
-
-function Coins({ result: { coins, trust, serverTip } }: { result: AddressResult }) {
-  const now = useNow();
-  const { facts, block } = coins;
-  return (
-    <VerdictCard {...coins} trust={trust} now={now}>
-      {facts && (
-        <>
-          <p>
-            <strong>{formatNoid(facts.total)}</strong>
-          </p>
-          {facts.coins.length === 0 ? (
-            <p>No coins at this address.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Coin slot</th>
-                  <th>NOID</th>
-                </tr>
-              </thead>
-              <tbody>
-                {facts.coins.map((coin) => (
-                  <tr key={coin.slotIndex}>
-                    <td>{coin.slotIndex}</td>
-                    <td>{formatAmount(coin.value)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
-      )}
-      {block && (
-        <p>
-          {block.height >= serverTip
-            ? 'At the tip the server reports.'
-            : `The server reports a newer tip: block ${formatCount(serverTip)}.`}
-        </p>
-      )}
-    </VerdictCard>
-  );
-}
-
-/** The result of a file, drawn by the screen that `src/app` passes in. */
-export function FileResult({
-  outcome,
-  screen: Screen,
-}: {
-  outcome: Outcome<DocumentResult> | null;
-  screen: ComponentType<{ result: DocumentResult }>;
-}) {
-  return (
-    <>
-      <Pending outcome={outcome} />
-      {outcome?.ok && <Screen result={outcome.value} />}
-    </>
+    <Plain>
+      <h1 className="statement">Origo</h1>
+      <p>Check Parano1d coins, receipts and contracts without trusting a server.</p>
+      <p role="status">{core}</p>
+    </Plain>
   );
 }

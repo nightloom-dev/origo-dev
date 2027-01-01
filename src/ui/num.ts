@@ -5,7 +5,7 @@
 // The thickness of the ultramarine is the share of the number that is checked. At the edge of the stroke all of it is.
 // The same numerals, small, stand in the rows of the tables.
 
-import { type Cell, cut, stems, whole } from './cut';
+import { across, type Cell, cut, stems, whole } from './cut';
 import { digit, inked, moved } from './digits';
 import { calm, clamp, DROP, LEAVE, mix, part, play, QUICK, stop, SWELL } from './motion';
 
@@ -70,8 +70,7 @@ export class Big {
   }
 
   private draw() {
-    const { x, w: room, h: H, tall } = this.room, widest = Math.max(...this.cells.map(({ w }) => w)) * room;
-    const W = Math.min(room, 1.4 * tall * (room / widest) ** 2);                // a lonely digit would turn into a racecourse
+    const { x, w: room, h: H, tall } = this.room, W = across(this.cells, room, tall);
     let olive = '', blue = '', deep = '', at = x + W;
     this.cells.forEach((cell, i) => {
       const w = cell.w * W;
@@ -94,7 +93,7 @@ export class Big {
   // Another number takes this place. Nothing travels: the digits share one room, so some can only grow while the others
   // give way. An old digit gives its ink back, the new one takes it.
   show(cells: Cell[], { proven = false, keep = false, mine = false, ms = 280 }: Show = {}): Promise<boolean> {
-    this.turn++;
+    const turn = ++this.turn;
     this.wake?.();
     const goal = proven || mine ? 1 : 0, first = this.cells.length - 1;
     for (let i = 0; i < Math.max(cells.length, this.cells.length); i++) {
@@ -125,7 +124,7 @@ export class Big {
       }
       this.draw();
     }).then((whole) => {
-      if (!whole) return false;
+      if (!whole || turn !== this.turn) return false;     // another number may come before this answer does
       this.cells.length = cells.length;
       for (const cell of this.cells) cell.ink = cell.ink.filter((l) => l.to);
       this.draw();

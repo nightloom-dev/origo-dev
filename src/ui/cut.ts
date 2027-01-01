@@ -24,6 +24,11 @@ export function whole(text: string): string {
   return text;
 }
 
+/** The width a number takes of its room. tall: the height it was cut for. */
+export function across(cells: { w: number }[], room: number, tall: number): number {
+  return Math.min(room, 1.4 * tall / Math.max(...cells.map(({ w }) => w)) ** 2);   // a lonely digit would turn into a racecourse
+}
+
 // Several numbers in one line, each as wide as its share of the whole.
 export function shares(list: { text: string; share: number }[], gap: number): Cell[] {
   const all = list.reduce((sum, { share }) => sum + share, 0), room = 1 - gap * (list.length - 1);

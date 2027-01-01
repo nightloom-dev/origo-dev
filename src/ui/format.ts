@@ -38,8 +38,8 @@ export function shortRoot(root: string): string {
   return shorten(root, 6);
 }
 
-function shorten(text: string, head: number): string {
-  return text.length > head + 7 ? `${text.slice(0, head)}…${text.slice(-6)}` : text;
+export function shorten(text: string, head: number, tail = 6): string {
+  return text.length > head + tail + 1 ? `${text.slice(0, head)}…${text.slice(-tail)}` : text;
 }
 
 export function formatSize(bytes: number): string {
@@ -76,6 +76,12 @@ export function formatDay(seconds: bigint, withYear = false): string {
   if (!date) return outside(seconds);
   const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }).replace(' ', NBSP);
   return withYear ? `${day} ${date.getFullYear()}` : day;
+}
+
+/** The same day for everybody, for a paper or a page that travels: "15 January 2027". */
+export function formatDate(seconds: bigint): string {
+  const date = dateOf(seconds);
+  return date ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : outside(seconds);
 }
 
 /** The day and the clock where the reader is: "15 January, 09:41". */

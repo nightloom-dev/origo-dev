@@ -3,10 +3,12 @@ import type { ReactNode } from 'react';
 import type { BlockRef, Caveat, Check, Reason, Status, Trust } from '../contracts';
 import { formatAge, formatCount, formatTime } from './format';
 import { inkOf } from './ink';
-import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
+import { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
+export { base64 } from './base64';
 export { shares } from './cut';
 export { Action, Choice, CopyAction, Field, Track } from './controls';
+export { share, words } from './depth';
 export * from './format';
 export { Header } from './header';
 export { HIDDEN } from './hidden';
@@ -14,14 +16,15 @@ export { inkOf } from './ink';
 export { Mark } from './mark';
 export { useNow } from './now';
 export { BigNumber, SmallNumber, type NumberHandle } from './number';
+export { prepare, savedPage } from './offline';
+export { certificate } from './paper';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
 export type { SearchHandle } from './search';
 export { ProofAction, Sheet, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow } from './sheet';
 export { createStore } from './store';
+export { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT } from './text';
 export { Words } from './words';
-
-const OLD_BLOCK_SECONDS = 3600n;
 
 // The fields of a verdict, so a screen can spread one into the card.
 // A block is never shown without its age, so it cannot be passed without the current time.
@@ -65,7 +68,7 @@ function Block({ block, age }: { block: BlockRef; age: bigint }) {
       </p>
       {age > OLD_BLOCK_SECONDS && (
         <p className="warning">
-          <strong>This block is more than an hour old. Anything that happened after it is not shown here.</strong>
+          <strong>{OLD_BLOCK_TEXT}</strong>
         </p>
       )}
     </>

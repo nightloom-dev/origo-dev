@@ -61,3 +61,6 @@ export const CAVEAT_TEXT: Record<Caveat, string> = {
   may_be_spent: 'The money may have been spent since.',
   recursive_proof_not_checked: 'The recursive proof inside the file was not checked.',
 };
+
+export const OLD_BLOCK_SECONDS = 3600n;
+export const OLD_BLOCK_TEXT = 'This block is more than an hour old. Anything that happened after it is not shown here.';

@@ -211,6 +211,23 @@ describe('life on the page', () => {
   });
 });
 
+// The first number is there at once, but its promise is answered only after the second one has come.
+describe.each([['', false], [' with reduced motion', true]])('a second number in the same tick%s', (_, calm) => {
+  test.each([['12', '123 456'], ['123 456', '12']])('%s, then %s: only the second one stays, with all its digits', async (first, second) => {
+    reduced = calm;
+    const alone = render(<BigNumber number={second} proven />);
+    await wait(1000);
+    const whole = plates();
+    alone.unmount();
+
+    const { rerender } = render(<BigNumber number={first} />);
+    rerender(<BigNumber number={second} proven />);
+    await wait(1000);
+    expect(plates()).toEqual(whole);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 test('the plates come apart and follow a finger', async () => {
   const ref = createRef<NumberHandle>();
   const { rerender } = render(<BigNumber number="126 750" proven ref={ref} />);

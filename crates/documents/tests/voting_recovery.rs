@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::assert_well_formed_contract;
+use common::{assert_not_verified, assert_well_formed_contract, for_each_damaged};
 use contracts::{Caveat, DocumentKind, Reason, Status};
 use documents::{decode_voting_recovery, detect_document};
 use noid_poseidon2b::primitives::Address;
@@ -135,4 +135,29 @@ fn a_file_too_large_to_search_is_not_checked() {
         (verdict.status, verdict.reason),
         (Status::Unverified, Some(Reason::TooLarge))
     );
+}
+
+#[test]
+fn no_damaged_byte_of_the_contract_keeps_its_facts() {
+    let raw = raw(&vault());
+    let good = decode_voting_recovery(&raw);
+    for_each_damaged(&raw, |at, bytes| {
+        // A byte after the contract is around it and changes nothing.
+        if at < raw.len() {
+            assert_not_verified(&good, &decode_voting_recovery(bytes), at);
+        }
+    });
+    // What is around the contract is not read, so only an answer is asked for.
+    for file in attached(&raw) {
+        for_each_damaged(&file, |_, bytes| {
+            decode_voting_recovery(bytes);
+        });
+    }
+}
+
+/// The tests of the WebAssembly module read this file.
+#[test]
+fn the_fixture_is_the_vault_built_here() {
+    let fixture = include_str!("fixtures/vault.hex");
+    assert_eq!(fixture.trim_end(), hex::encode(raw(&vault())));
 }

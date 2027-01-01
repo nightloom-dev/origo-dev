@@ -1,170 +1,165 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
-import type { DocumentResult, Engine, Outcome } from '../../contracts';
-import { readInput } from '../../ui';
-import { AddressScreen, FileResult } from './screens';
+// The frame around the screens: the header, the last block, dropped files and the way from one screen to another.
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { flushSync } from 'react-dom';
+import type { DocumentResult, Engine } from '../../contracts';
+import { Header, base64, createStore, type ScreenProps, type SearchHandle } from '../../ui';
+import { AddressScreen } from './address';
+import { createChain } from './chain';
+import { FAILURE_TEXT } from './failure';
+import { PortfolioScreen } from './portfolio';
+import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
+import { CheckScreen, Plain } from './screens';
 
-const ADDRESS_ROUTE = '#/address/';
-const DOCUMENT_ROUTE = '#/document';
-const SECRET_NOTICE = 'This looks like a secret key or a recovery phrase. It was not sent and not saved. Origo never needs it.';
+const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen, portfolio: PortfolioScreen };
 
-/** The page around every screen. The screen is chosen by the hash of the page address. */
-export function Site({ engine, documents }: { engine: Engine; documents: ComponentType<{ result: DocumentResult }> }) {
-  const [core, setCore] = useState('Loading the verifier…');
-  const [hash, setHash] = useState(() => window.location.hash);
-  const [text, setText] = useState(() => routeAddress(window.location.hash) ?? '');
-  const [notice, setNotice] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  const [file, setFile] = useState<{ outcome: Outcome<DocumentResult> | null } | null>(null);
-  const lastFile = useRef(0);
+const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or drop it on the page. It is read on this device.' };
 
-  useEffect(() => {
-    void engine.ready().then((outcome) => {
-      setCore(
-        outcome.ok
-          ? `The verifier runs on this device (${Math.round(outcome.value.wasmBytes / 1024)} KB).`
-          : `The verifier did not start: ${outcome.detail}`,
-      );
-    });
-  }, [engine]);
+interface SiteProps {
+  engine: Engine;
+  /** The list of payment receipts. It checks the file it is given by itself, and keeps it only when the reader says so. */
+  receipts: ComponentType<ScreenProps & { file: Uint8Array | null }>;
+  /** Everything else a file can be: a contract, the recovery details of a vote, the receipt of a contract. */
+  documents: ComponentType<{ result: DocumentResult }>;
+}
 
-  useEffect(() => {
-    const follow = () => {
-      const next = window.location.hash;
-      // A secret in the page address must not stay in the history of the browser.
-      if (readInput(routeText(next)).kind === 'secret') {
-        window.history.replaceState(null, '', '#/');
-        setNotice(SECRET_NOTICE);
-        setHash('#/');
-        return;
-      }
-      setHash(next);
-      const address = routeAddress(next);
-      if (address) setText(address);
+export function Site({ engine, receipts: Receipts, documents: Document }: SiteProps) {
+  const [chain] = useState(() => createChain(engine));
+  const [store] = useState(createStore);
+  const { said, tip, online } = useSyncExternalStore(chain.subscribe, chain.live);
+  // `visit` grows with every way to a screen, so the same address asked for again is checked again.
+  const [{ at, arg, visit }, setView] = useState(() => {
+    const { at, arg } = placeOf(window.location.hash);
+    return { at, arg, visit: 0 };
+  });
+  // Files live in memory until the page is closed. They never get into its address or the storage by themselves.
+  const [receipt, setReceipt] = useState<Uint8Array | null>(null);
+  /** The receipt the reader has removed from the list they keep. It is not shown to them again. */
+  const removed = useRef<Uint8Array>(undefined);
+  const [contract, setContract] = useState<DocumentResult | null>(null);
+  const [reading, setReading] = useState(false);
+  const search = useRef<SearchHandle>(null);
+  const turn = useRef(0);
+
+  const settle = ({ hash, ask }: Place) => {
+    // Replaced and not added: what nobody can open does not stay in the history.
+    if (hash !== window.location.hash) window.history.replaceState(window.history.state, '', hash);
+    if (ask) search.current?.ask(ask);
+  };
+  const go = useEffectEvent(() => {
+    turn.current++; // the reader has gone on: a file that is still being checked does not call them back
+    setReading(false);
+    const place = placeOf(window.location.hash);
+    const change = () => {
+      setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
+      // Only on the way to another screen: a new file would take away what else the reader has open on this one.
+      setReceipt((last) => (last === removed.current ? null : last));
     };
-    follow();
+    if (place.at !== at && 'startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // A transition that is skipped for a newer one is not an error.
+      document.startViewTransition(() => flushSync(change)).ready.catch(() => {});
+    } else change();
+    settle(place);
+  });
+  const enter = useEffectEvent(() => settle(placeOf(window.location.hash)));
+  useEffect(() => {
+    const follow = () => go();
+    enter();
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
 
-  const openFile = useCallback(
-    async (chosen: File) => {
-      const id = ++lastFile.current;
-      const bytes = new Uint8Array(await chosen.arrayBuffer());
-      if (id !== lastFile.current) return;
-      setText('');
-      if (readInput(bytes).kind === 'secret') {
-        setNotice(SECRET_NOTICE);
-        setFile(null);
-        window.location.hash = '#/';
-        return;
-      }
-      setNotice('');
-      setFile({ outcome: null });
-      window.location.hash = DOCUMENT_ROUTE;
-      const outcome = await engine.checkDocument(bytes);
-      if (id === lastFile.current) setFile({ outcome });
-    },
-    [engine],
-  );
-
-  // A file can be dropped anywhere on the page. Without this the browser would open it instead.
   useEffect(() => {
+    if (!receipt) return;
+    const id = base64(receipt);
+    const isKept = () => store.lists().receipts.some(({ file }) => base64(file) === id);
+    let kept = isKept();
+    return store.subscribe(() => {
+      const before = kept;
+      kept = isKept();
+      if (kept) removed.current = undefined;
+      else if (before) removed.current = receipt;
+    });
+  }, [store, receipt]);
+
+  useLayoutEffect(() => {
+    document.title = titleOf(at);
+    window.scrollTo(0, 0);
+  }, [at, arg]);
+
+  // What the server said fades without a network.
+  useEffect(() => {
+    document.documentElement.classList.toggle('alone', !online);
+  }, [online]);
+
+  useEffect(() => {
+    const { classList } = document.documentElement;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') classList.add('keys');
+    };
+    const pointer = () => classList.remove('keys');
+    // A file can be dropped anywhere on the page. Without this the browser would open it instead.
     const over = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
     };
     const drop = (event: DragEvent) => {
-      const dropped = event.dataTransfer?.files[0];
-      if (!dropped) return;
+      const file = event.dataTransfer?.files[0];
+      if (!file) return;
       event.preventDefault();
-      void openFile(dropped);
+      void search.current?.read(file);
     };
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', pointer);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
+      document.removeEventListener('keydown', key);
+      document.removeEventListener('pointerdown', pointer);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };
-  }, [openFile]);
+  }, []);
 
-  function type(value: string) {
-    // The field is emptied at once, so a secret does not stay on the screen.
-    const secret = readInput(value).kind === 'secret';
-    setText(secret ? '' : value);
-    setNotice(secret ? SECRET_NOTICE : '');
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const input = readInput(text);
-    if (input.kind !== 'address') {
-      // The notice about a secret stays: the field is already empty.
-      if (text.trim()) setNotice('This is not an address. An address starts with o1 and has 60 characters.');
-      return;
+  const openFile = async (bytes: Uint8Array): Promise<string | undefined> => {
+    const asked = ++turn.current;
+    setReading(true);
+    const outcome = await engine.checkDocument(bytes);
+    if (asked !== turn.current) return undefined;
+    setReading(false);
+    if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
+    const { value } = outcome;
+    if (value.kind === 'unknown') return 'This is not a receipt or a contract. Nothing was sent anywhere.';
+    if (value.kind === 'payment_receipt') {
+      setReceipt(bytes);
+      window.location.hash = '#receipts';
+    } else {
+      setContract(value);
+      window.location.hash = '#contract';
     }
-    setNotice('');
-    // A new hash mounts the screen by itself. Only the same address again needs a new attempt,
-    // otherwise the address still on the screen would be checked once more.
-    const next = ADDRESS_ROUTE + input.address;
-    if (window.location.hash === next) setAttempt((count) => count + 1);
-    else window.location.hash = next;
-  }
+    return undefined;
+  };
 
-  const address = routeAddress(hash);
+  const Screen = SCREENS[at];
+  const given = { engine, tip, arg, store };
   return (
-    <main style={{ overflowWrap: 'anywhere' }}>
-      <h1>
-        <a href="#/">Origo</a>
-      </h1>
-      <p>Check Parano1d coins, receipts and contracts without trusting a server.</p>
-      <p role="status">{core}</p>
-      <form onSubmit={submit}>
-        <p>
-          <label htmlFor="address">Address</label>
-          <input
-            id="address"
-            value={text}
-            onChange={(event) => type(event.target.value)}
-            placeholder="o1…"
-            autoComplete="off"
-            autoCapitalize="off"
-            // Some spell checkers send the text to their maker.
-            spellCheck={false}
-            style={{ display: 'block', width: '100%', boxSizing: 'border-box' }}
-          />
-        </p>
-        <button type="submit">Check</button>
-        <p>
-          <label>
-            Or choose a file, or drop it on the page. It is read on this device.{' '}
-            <input
-              type="file"
-              onChange={(event) => {
-                const chosen = event.target.files?.[0];
-                // Emptied so that choosing the same file again checks it again.
-                event.target.value = '';
-                if (chosen) void openFile(chosen);
-              }}
-            />
-          </label>
-        </p>
-      </form>
-      {notice && <p role="alert">{notice}</p>}
-      {address && <AddressScreen key={`${attempt} ${address}`} engine={engine} address={address} />}
-      {hash === DOCUMENT_ROUTE && file && <FileResult outcome={file.outcome} screen={documents} />}
-    </main>
+    <>
+      <Header at={at} said={said} proven={tip?.block.block?.height ?? null} offline={!online} open={openFile} search={search} />
+      <main>
+        {reading && (
+          <p role="status" style={{ padding: '0 var(--m)' }}>
+            Checking…
+          </p>
+        )}
+        {at === 'receipts' ? (
+          <Receipts key={visit} {...given} file={receipt} />
+        ) : Screen ? (
+          <Screen key={visit} {...given} />
+        ) : (
+          <Plain>
+            <h1 className="statement">{nameOf(at)}</h1>
+            {at === 'contract' && contract ? <Document result={contract} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
+          </Plain>
+        )}
+      </main>
+    </>
   );
-}
-
-/** What follows the route in the page address, as a person wrote it: the browser encodes spaces. */
-function routeText(hash: string): string {
-  // Not decodeURIComponent: it throws on a stray "%", and secrets are plain ASCII.
-  return hash
-    .replace(/^#\/?(address\/)?/, '')
-    .replace(/%([0-9a-f]{2})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
-}
-
-function routeAddress(hash: string): string | null {
-  if (!hash.startsWith(ADDRESS_ROUTE)) return null;
-  const input = readInput(hash.slice(ADDRESS_ROUTE.length));
-  return input.kind === 'address' ? input.address : null;
 }

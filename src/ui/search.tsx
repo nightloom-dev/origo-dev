@@ -6,7 +6,8 @@ import { Action, Field, Track } from './controls';
 import { readInput } from './readInput';
 
 const ADDRESS_LENGTH = 60;
-const MAX_FILE = 5e6;
+/** A frozen proof is the largest file there is: its headers alone can take megabytes. */
+const MAX_FILE = 8 * 1024 * 1024;
 /** The wallet gives a receipt as hex text. What is not longer than this could be a key and is not taken for one. */
 const MAX_KEY_DIGITS = 256;
 
