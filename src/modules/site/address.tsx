@@ -2,8 +2,8 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import type { AddressResult, Outcome, Trust } from '../../contracts';
 import {
-  Action, CAVEAT_TEXT, CHECK_TEXT, CopyAction, Field, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, ProofAction, REASON_TEXT, Sheet,
-  formatAge, formatCount, formatMany, formatNoid, formatTime, readInput, share, useNow, words,
+  Action, CAVEAT_TEXT, CHECK_TEXT, CopyAction, Field, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, ProofAction, REASON_TEXT, SECRET_TEXT, Sheet,
+  formatAge, formatCount, formatMany, formatNoid, formatTime, share, useNow, words,
   type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow,
 } from '../../ui';
 import { FAILURE_TEXT } from './failure';
@@ -178,10 +178,9 @@ function proofOf({ status, block, checked, notChecked, facts }: AddressResult['c
 function NoteForm({ address, store, close }: { address: string; close: () => void } & Pick<ScreenProps, 'store'>) {
   const [note, setNote] = useState('');
   const [answer, setAnswer] = useState('');
-  const write = (text: string) => {
-    const secret = readInput(text).kind === 'secret';
-    setNote(secret ? '' : text);
-    setAnswer(secret ? 'That looks like a secret key. It is cleared.' : '');
+  const write = (text: string, said = '') => {
+    setNote(text);
+    setAnswer(said);
   };
   const add = (event: FormEvent) => {
     event.preventDefault();
@@ -194,7 +193,7 @@ function NoteForm({ address, store, close }: { address: string; close: () => voi
     <form className="add" onSubmit={add}>
       <Field
         hint="Whose address is it? A note only you can see" thin="A note only you can see" autoFocus
-        value={note} onChange={(event) => write(event.target.value)} maxLength={NOTE_LENGTH}
+        value={note} onChange={(event) => write(event.target.value)} onSecret={() => write('', SECRET_TEXT)} maxLength={NOTE_LENGTH}
       />
       <Action id="add" type="submit" label="Add it" />
       <p role="status">{answer}</p>

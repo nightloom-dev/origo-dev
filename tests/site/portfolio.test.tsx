@@ -124,6 +124,8 @@ describe('the list', () => {
     await user.click(button('Rename'));
     await user.paste(SECRET);
     expect(screen.getByRole('textbox', { name: 'A name for this address' })).toHaveProperty('value', '');
+    await user.paste(`${'abandon\n'.repeat(11)}about`);
+    expect(screen.getByRole('textbox', { name: 'A name for this address' })).toHaveProperty('value', '');
     expect(JSON.stringify(localStorage)).not.toContain(SECRET);
   });
 

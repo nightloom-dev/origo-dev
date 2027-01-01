@@ -139,6 +139,26 @@ describe('a number of the reader', () => {
     expect(playLie).toHaveBeenLastCalledWith({ kind: 'inflated_balance', address: ADDRESS });
   });
 
+  test('is always about the balance, and a reload opens the lie that is on the screen', async () => {
+    const playLie = await open(LIE, { hash: '#lab-weaker-chain' });
+    await say('99');
+    expect(playLie).toHaveBeenLastCalledWith({ kind: 'inflated_balance', address: ADDRESS, said: 99_000_000n });
+    expect(screen.getByRole('button', { name: 'Inflated balance' }).getAttribute('aria-pressed')).toBe('true');
+    expect(window.location.hash).toBe('#lab-inflated-balance');
+  });
+
+  test('that is a secret is cleared in so many words, until something else is written', async () => {
+    const playLie = await open(LIE);
+    const field = screen.getByLabelText<HTMLInputElement>('Or say a number of your own');
+    await say('1'.repeat(64));
+    expect(field.value).toBe('');
+    screen.getByText('That looks like a secret key. It is cleared.');
+    expect(playLie).toHaveBeenCalledOnce();
+    await say('9');
+    expect(field.value).toBe('9');
+    expect(screen.queryByText('That looks like a secret key. It is cleared.')).toBeNull();
+  });
+
   test('that is the truth is called the truth, in black', async () => {
     const playLie = await open(played(balance(1250n, 1250n), verdict('verified')));
     await say('1250.5');

@@ -2,8 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Action, CopyAction, Field, ProofAction, Sheet, formatAge, formatAmount, formatCount, formatMany, formatNoid, formatTook, readInput,
-  shortAddress, shortRoot, useNow, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
+  Action, CopyAction, Field, ProofAction, SECRET_TEXT, Sheet, formatAge, formatAmount, formatCount, formatMany, formatNoid, formatTook,
+  readInput, shortAddress, shortRoot, useNow, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
 } from '../../ui';
 import { sure, words } from '../../ui/depth';
 import { REASON_TEXT, STATUS_TEXT } from '../../ui/text';
@@ -20,9 +20,7 @@ const LONGEST_NOTE = 24;
 // This device cannot read the whole state yet, so there is no choice of a full check and the sentence says what is open.
 const FAST = { full: false, whole: 0, size: '' };
 const CHECKING = words(false, '', FAST);
-const CLEARED = 'That looks like a secret key. It is cleared.';
 
-const isSecret = (text: string) => readInput(text).kind === 'secret';
 const nameOf = ({ address, note }: Place) => note || shortAddress(address);
 const coinsOf = (answer?: Answer) => (answer?.ok && isVerified(answer) ? answer.value.coins.facts : null);
 /** The server named no coins. Only the whole state could prove that there are none. */
@@ -271,10 +269,9 @@ function AskAgain({ run, busy }: { run: () => unknown; busy: boolean }) {
 function Add({ store }: Pick<ScreenProps, 'store'>) {
   const [text, setText] = useState('');
   const [said, say] = useState('');
-  const write = (value: string) => {
-    const secret = isSecret(value);
-    setText(secret ? '' : value);
-    say(secret ? CLEARED : '');
+  const write = (value: string, answer = '') => {
+    setText(value);
+    say(answer);
   };
   const add = () => {
     const [first = '', ...name] = text.trim().split(/[\s,]+/);
@@ -291,7 +288,7 @@ function Add({ store }: Pick<ScreenProps, 'store'>) {
     <form className="add" onSubmit={(event) => { event.preventDefault(); add(); }}>
       <Field
         id="new-address" hint="Add an address, and a name for it if you like" thin="Another address and a name"
-        value={text} onChange={(event) => write(event.target.value)}
+        value={text} onChange={(event) => write(event.target.value)} onSecret={() => write('', SECRET_TEXT)}
       />
       <Action type="submit" id="add" label="Watch it" />
       <p role="status">{said}</p>
@@ -308,14 +305,16 @@ function Rename({ note, keep }: { note: string; keep: (note: string) => string |
     input.current?.focus();
     input.current?.select();
   }, []);
-  const write = (value: string) => {
-    const secret = isSecret(value);
-    setText(secret ? '' : value.slice(0, LONGEST_NOTE));
-    say(secret ? CLEARED : '');
+  const write = (value: string, answer = '') => {
+    setText(value.slice(0, LONGEST_NOTE));
+    say(answer);
   };
   return (
     <form className="ask" onSubmit={(event) => { event.preventDefault(); say(keep(text.trim()) ?? ''); }}>
-      <Field ref={input} hint="A name for this address" value={text} onChange={(event) => write(event.target.value)} />
+      <Field
+        ref={input} hint="A name for this address"
+        value={text} onChange={(event) => write(event.target.value)} onSecret={() => write('', SECRET_TEXT)}
+      />
       <Action type="submit" label="Keep the name" />
       <p role="status">{said}</p>
     </form>

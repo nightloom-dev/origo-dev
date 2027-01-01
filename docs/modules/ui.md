@@ -65,8 +65,9 @@ directly: they must not import React.
 
 - `Words` gets the sentences and their inks. A line without room breaks elsewhere.
 - `Action` is a link with `href`, else a button. `run` throws `{ said: 'why' }` on failure, and the button says it.
-- `Choice` is controlled by `value`. Arrows pick the next word.
-- `Field` gives `ref` and every other prop to its input. The screen writes errors beside it.
+- `Choice` is controlled by `value`.
+- `Field` gives `ref` and every other prop to its input. Errors go beside it. `onSecret` takes
+  secrets before any other handler: empty the field there and say `SECRET_TEXT`.
 - `Track` takes `open` and gives the focus back on closing. Pass its children while closed too, or they
   vanish early. Escape belongs to its opener; `Sheet` does it for its proof. With `back={false}` the focus is
   left to whoever closes it. New content in an open track needs a new `what`: the page
@@ -79,12 +80,11 @@ directly: they must not import React.
   screen.
 - An address goes to `#address-…` by itself. Files, also pasted as text, go to `open(bytes)`, never into the page
   address. It opens the screen or says why not.
-- A secret is erased before the next draw and goes to nobody.
 - `search`: `ask(text)` from the page address, `invite(over)` for a held file, `read(file)` for a dropped one.
 
 ### Sheet
 
-A screen is one `Sheet` in its `main` and hands over data only: see `src/ui/sheet.example.tsx`, all six states.
+A screen is one `Sheet` in its `main` and hands over data only: see `sheet.example.tsx`.
 
 - `said`, `found`: the two sentences, `\n` at a pause. They are black when `big.proven`, else olive and ultramarine; `saidInk` and
   `foundInk` say otherwise, as for a forged number (`found` is `proven`). `note`, `noteInk`: one more sentence.
@@ -95,15 +95,16 @@ A screen is one `Sheet` in its `main` and hands over data only: see `src/ui/shee
   `text: null` is a fact that is not checked, such as `coins: null`: the sheet writes "Not checked" in grey. Never write `0`
   or `''`, which waits for an answer. `widths`: shares of the width when facts belong to parts of the number. `captions`:
   something else there.
-- `proof`: `{ sent, checked, after }`, lines like facts. Without it the number does not open. `<ProofAction />` goes into the tools.
+- `proof`: `{ source, sent, checked, after }`, lines like facts. `source`: another head over `sent`. Without a proof the
+  number does not open. `<ProofAction />` goes into the tools.
 - `extra`: a form or a card, open while it is there; two of one kind need a `key` each. `own`: readable without a network.
 - `tall` (.28): share of the window. `poster` (0…1): the number stands on the lower edge of the first screen.
 - `groups`: `{ before, name, head, rows, after }`. `before` is a `<div className="tools">` with an `h2` and actions. Write `false`
   for a group that is not there, and the others keep their state. A head `[head, word]` puts the word before the cell on a phone.
 - A row: `id` (unique), `name`, `ink` (`server` if not said), `cells` (text, or `{ text, ink, span }`), `number` (`''` while
   unknown, absent for no place), `price` (never black), `stays` (drawn in full while chosen). With `href` it is a link, with
-  `run` an action, with `still` only words. Any other row calls `choose(id)`, the chosen one too: keep the id in state,
-  give it back as `chosen`, and change `big` and the sentences.
+  `run` an action, with `still` only words. Any other row calls `choose(id)`, the chosen one too: give the id
+  back as `chosen`, and change the words.
 
 ### Certificate and saved page
 
