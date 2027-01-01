@@ -75,9 +75,22 @@ fn another_template_or_a_second_contract_is_a_format_not_known() {
     let payment = refundable_payment(OWNER, OTHER, 900, 5);
     let second = timelocked_vault(OTHER, 900, 5);
     let two = [raw(&vault()), raw(&second)].concat();
-    for file in attached(&raw(&payment)).into_iter().chain([two]) {
+    let two_as_text = hex::encode(&two).into_bytes();
+    for file in attached(&raw(&payment))
+        .into_iter()
+        .chain([two, two_as_text])
+    {
         assert_unknown_format(&file);
-        assert_ne!(detect_document(&file), DocumentKind::Unknown);
+        assert_eq!(detect_document(&file), DocumentKind::VotingRecovery);
+    }
+}
+
+#[test]
+fn a_contract_at_the_start_of_a_longer_file_is_attached_to_it() {
+    let file = [&raw(&vault())[..], b"tail"].concat();
+    for file in [hex::encode(&file).into_bytes(), file] {
+        assert_eq!(detect_document(&file), DocumentKind::VotingRecovery);
+        assert_well_formed_contract(&decode_voting_recovery(&file));
     }
 }
 
@@ -101,7 +114,15 @@ fn a_cut_contract_or_none_at_all_is_unknown_and_not_a_forgery() {
 fn a_contract_file_stays_a_contract() {
     let text = hex::encode(raw(&vault()));
     let wallet = format!(r#"{{"format":"parano1d-contract","version":1,"opening_hex":"{text}"}}"#);
-    for file in [raw(&vault()), text.into(), wallet.into()] {
+    let cut = raw(&vault())[..698].to_vec();
+    let cut_and_longer = [&cut[..], &[0xff; 100]].concat();
+    for file in [
+        raw(&vault()),
+        text.into(),
+        wallet.into(),
+        cut,
+        cut_and_longer,
+    ] {
         assert_eq!(detect_document(&file), DocumentKind::Contract);
     }
 }

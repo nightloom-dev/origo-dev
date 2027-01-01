@@ -37,8 +37,9 @@ contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`.
 No real file exists yet, so its layout is not read. The whole file is searched for contracts: 699 bytes from `NOIDOBJ3`, raw
 or as hex text, which covers `opening_hex` at any depth of a JSON. Nothing else of the file is read or returned. Exactly one
 distinct contract, a `timelocked_vault`, gives its deadline and owner; another template or two contracts are `unverified` with
-`unsupported_version`, and so is a file with none, which `detect_document` calls `unknown`. A file that starts as a contract
-file (raw, hex or the wallet's JSON) stays a contract.
+`unsupported_version`, and so is a file with none, which `detect_document` calls `unknown`. The wallet's JSON stays a
+contract, and so does a file, raw or hex, that starts with `NOIDOBJ3`, unless it is longer than 699 bytes and holds a whole
+contract: that one carries the contract and is a recovery file.
 
 ## Templates
 

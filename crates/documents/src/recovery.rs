@@ -9,6 +9,9 @@ use noid_tx::experimental_object::{OPENING_BYTES, ObjectOpening};
 use crate::contract::{MAGIC, MAX_BYTES, facts};
 use crate::receipt::file_bytes;
 
+/// The magic and the version of a contract as hex text.
+const HEADER: &[u8] = b"4e4f49444f424a330300";
+
 /// Every distinct contract among the bytes, up to two: that is enough to know there is not exactly one.
 ///
 /// A contract is found as raw bytes or as hex text, at any place. The hex search also covers a JSON string such as
@@ -27,8 +30,11 @@ fn contracts_inside(file: &[u8]) -> Result<Vec<ObjectOpening>, Reason> {
         }
     };
     // A file that is hex text as a whole may be wrapped into lines.
-    let decoded = file_bytes(file, MAX_BYTES).unwrap_or_default();
-    for bytes in [file, &decoded] {
+    let decoded = file_bytes(file, MAX_BYTES)
+        .ok()
+        // A binary file comes back as it is and is not searched twice.
+        .filter(|decoded| decoded != file);
+    for bytes in [file].into_iter().chain(decoded.as_deref()) {
         for at in 0..bytes.len() {
             let rest = &bytes[at..];
             if rest.starts_with(MAGIC) {
@@ -36,8 +42,8 @@ fn contracts_inside(file: &[u8]) -> Result<Vec<ObjectOpening>, Reason> {
                     add(raw);
                 }
             } else if let Some(digits) = rest.get(..2 * OPENING_BYTES)
-                // `4e4f` is the start of the magic; it spares decoding at every other place.
-                && digits[..4].eq_ignore_ascii_case(b"4e4f")
+                // Decoding is far dearer than this comparison, so a crafted file must not reach it at every place.
+                && digits[..HEADER.len()].eq_ignore_ascii_case(HEADER)
                 && let Ok(raw) = hex::decode(digits)
             {
                 add(&raw);

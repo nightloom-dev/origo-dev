@@ -11,6 +11,7 @@ use noid_tx::experimental_object::{OPENING_BYTES, ObjectError, ObjectOpening};
 use serde_json::Value;
 
 use crate::receipt::file_bytes;
+use crate::recovery::is_voting_recovery;
 use crate::template::recognise;
 
 pub(crate) const MAGIC: &[u8] = b"NOIDOBJ3";
@@ -28,12 +29,14 @@ fn wallet_json(bytes: &[u8]) -> Option<Value> {
     (json["format"] == FORMAT).then_some(json)
 }
 
-/// A magic with nothing after it is not a file. A wrong length is for the parser to reject.
+/// A magic with nothing after it is not a file. A wrong length is for the parser to reject, unless a whole contract is
+/// among more bytes than one takes: then the file only carries it, as a recovery file may.
 pub(crate) fn is_contract(file: &[u8]) -> bool {
     file_bytes(file, MAX_BYTES).is_ok_and(|bytes| {
         bytes
             .strip_prefix(MAGIC)
             .is_some_and(|rest| !rest.is_empty())
+            && (bytes.len() <= OPENING_BYTES || !is_voting_recovery(&bytes))
             || wallet_json(&bytes).is_some()
     })
 }
