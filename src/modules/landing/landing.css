@@ -156,10 +156,9 @@ br, .p, .touch { display: none; }
 .nodes { color: var(--olive); }
 .on-ink .nodes { color: var(--paper); }
 .try { position: absolute; left: calc(1006 * var(--u)); top: calc(222 * var(--u)); }
-.try .found { color: var(--both); }
 .try .small { line-height: calc(24 * var(--u)); }
-.try button { position: relative; }
-.try button::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; }
+.try a { position: relative; }
+.try a::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; }
 
 /* ---------------------------------------------------------------- 4 and 5. a numeral beside the words */
 
@@ -288,7 +287,6 @@ br, .p, .touch { display: none; }
   .address { margin-top: calc(12 * var(--u)); width: calc(204 * var(--u)); min-height: calc(36 * var(--u)); font-size: var(--small); line-height: calc(24 * var(--u)); --bold: 500; letter-spacing: -.003em; }
   .cast { margin-top: calc(6 * var(--u)); font-size: calc(21 * var(--u)); }
   .facts { margin-top: calc(8 * var(--u)); }
-  .when { display: block; width: calc(150 * var(--u)); margin: auto; }
   .down { bottom: calc(32 * var(--u)); }
 
   .sheet section, .sheet footer { display: block; padding: 32px 16px; }

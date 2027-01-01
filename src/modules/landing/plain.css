@@ -17,4 +17,3 @@ canvas, .find, .on-ink, .agree, .ask, .number, .box, .pair, .seven, .five .line.
 .rows .sr, .digit, .none h2 .sr { position: static; display: inline; width: auto; height: auto; clip-path: none; }
 .rows i { font-style: normal; color: var(--both); }
 .middle { display: block; text-align: left; }
-.when { margin: 0; width: auto !important; }

@@ -60,6 +60,17 @@ test('with scripts the first scene stands alone, and the sheet follows it', () =
   stop();
 });
 
+test('the page erases a secret next to the running first scene', () => {
+  browser();
+  const stop = startLanding(page);
+  const field = page.querySelector<HTMLInputElement>('#address')!;
+  field.value = 'c0'.repeat(32);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(field.value).toBe('');
+  expect(text('.address [role=status]')).toContain('That looks like a secret key.');
+  stop();
+});
+
 describe('the built page', () => {
   let outDir: string;
   beforeAll(async () => {
