@@ -17,7 +17,7 @@ type WordsProps = {
 
 export function Words({ said, saidInk, found, foundInk, note = '', noteInk }: WordsProps) {
   return (
-    <div className="words">
+    <div className="words" aria-live="polite">
       <Say className="statement said" text={said} ink={saidInk} />
       <Say className="statement found" text={found} ink={foundInk} />
       {note !== null && <Say className="note" text={note} ink={noteInk} />}
