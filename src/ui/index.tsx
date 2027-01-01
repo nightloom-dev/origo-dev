@@ -5,10 +5,12 @@ import { formatAge, formatCount, formatTime } from './format';
 import { inkOf } from './ink';
 import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
+export { shares } from './cut';
 export * from './format';
 export { HIDDEN } from './hidden';
 export { inkOf } from './ink';
 export { useNow } from './now';
+export { BigNumber, SmallNumber, type NumberHandle } from './number';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
 export { createStore } from './store';

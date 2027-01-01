@@ -100,7 +100,8 @@ nav a::after, .act::after, .choice button::after { content: ''; position: absolu
 .face { display: block; width: 100%; height: 100%; background: var(--paper); box-shadow: 0 16px 0 var(--paper); pointer-events: auto; touch-action: pan-y pinch-zoom; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .face:disabled { cursor: default; }
 .face:focus-visible { outline-offset: -2px; }
-.face svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; pointer-events: none; }
+.big { position: relative; display: block; width: 100%; height: 100%; }
+.big svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; pointer-events: none; }
 
 .facts { display: grid; grid-template-columns: repeat(5, var(--col)); padding-top: 32px; }
 .facts > div { padding-left: var(--m); }
