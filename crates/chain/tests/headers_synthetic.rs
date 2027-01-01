@@ -59,7 +59,7 @@ fn header(height: u64, prev_block_hash: [u8; 32], timestamp: u64) -> BlockHeader
 /// Proof of work of the synthetic headers, found once by `search_pow`: an unoptimised build needs minutes per block.
 const NONCES: &[u128] = &[
     1387243, 446526, 406156, 86027, 452055, 1364168, 983798, 1518190, 7887, 439466, 75768, 594590, 661508, 206719,
-    404457, 89903, 343944, 342422, 133140, 282582, 69011, 119413,
+    404457, 89903, 343944, 342422, 133140, 282582, 69011, 119413, 1023562,
 ];
 
 fn mine(header: &mut BlockHeader) {
@@ -74,9 +74,15 @@ fn mine(header: &mut BlockHeader) {
 /// The header the rules expect after `chain`, before its proof of work.
 fn child(chain: &[BlockHeader]) -> BlockHeader {
     let parent = chain.last().expect("a parent");
+    child_at(chain, parent.timestamp + block_time_at_height(parent.height + 1))
+}
+
+/// The same header with a timestamp of the caller's choice.
+fn child_at(chain: &[BlockHeader], timestamp: u64) -> BlockHeader {
+    let parent = chain.last().expect("a parent");
     let at = |height: u64| &chain[(height - chain[0].height) as usize];
     let height = parent.height + 1;
-    let mut next = header(height, block_id(parent), parent.timestamp + block_time_at_height(height));
+    let mut next = header(height, block_id(parent), timestamp);
     let anchor = at(asert_anchor_height(parent.height));
     next.difficulty_target = next_target(
         anchor.height,
@@ -257,6 +263,25 @@ fn each_broken_rule_has_its_own_code() {
         }),
         Reason::ProofOfWork
     );
+}
+
+#[test]
+fn a_time_has_to_be_later_than_the_median_of_the_last_eleven_blocks() {
+    let mut chain = usual().to_vec();
+    let checkpoint = signed(&[entry(&chain[ANCHOR])]);
+    // Times only rise along this chain, so the median of the last eleven is the sixth newest.
+    let median = chain[chain.len() - 6].timestamp;
+    assert!(median + 1 < chain.last().expect("a parent").timestamp);
+
+    // Earlier than the parent is fine as long as it is later than the median.
+    let mut next = child_at(&chain, median + 1);
+    mine(&mut next);
+    chain.push(next);
+    assert_eq!(run(&checkpoint, &raw(&chain)), (Status::Verified, None, chain.len()));
+
+    chain.pop();
+    chain.push(child_at(&chain, median));
+    assert_eq!(reason(&checkpoint, &raw(&chain)), Reason::HeaderTime);
 }
 
 #[test]
