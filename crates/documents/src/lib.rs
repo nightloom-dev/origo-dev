@@ -2,6 +2,7 @@
 
 mod contract;
 mod receipt;
+mod template;
 
 use contracts::{ContractReceiptFacts, DocumentKind, Reason, Verdict, VerifiedBlock, VotingFacts};
 
