@@ -1,7 +1,9 @@
 import type { DocumentResult } from '../../contracts';
 import { ProofAction, Sheet, VerdictCard } from '../../ui';
+import { CheckedContract } from './contract';
 import { receiptView } from './receipt';
 
+export { ContractScreen } from './contract';
 export { DevelopersScreen } from './developers';
 export { ReceiptsScreen } from './receipts';
 
@@ -12,5 +14,6 @@ export function DocumentScreen({ result }: { result: DocumentResult }) {
     const tools = <div className="tools"><h2>The receipt</h2><ProofAction /></div>;
     return <Sheet {...receiptView({ ok: true, value: result }, null)} own groups={[{ before: tools }]} />;
   }
+  if (result.kind === 'contract') return <CheckedContract result={result} />;
   return <VerdictCard status={result.verdict.status} />;
 }
