@@ -1,7 +1,7 @@
 // For people who write programs: the line that brings our package into one, and what stands behind it.
 import { Fragment, useEffect, useState } from 'react';
 import type { Trust } from '../../contracts';
-import { Action, CopyAction, formatCount, formatSize, formatTook, REASON_TEXT, Sheet, type ScreenProps, type SheetFact, type SheetRow } from '../../ui';
+import { Action, CopyAction, formatCount, formatSize, formatTime, formatTook, REASON_TEXT, Sheet, type ScreenProps, type SheetFact, type SheetRow } from '../../ui';
 import { calm } from '../../ui/motion';
 import { commit } from '../../../vendor/upstream.json';
 import './developers.css';
@@ -147,7 +147,7 @@ const checked = (trust?: Trust | null): Lines => [
 
 const trusted = (trust?: Trust | null): Lines => [
   ...(trust?.kind === 'history_step' ? [] : [['The checkpoint', trust
-    ? `block ${formatCount(trust.height)}, signed by ${trust.publisher}. What was before it is not checked`
+    ? `block ${formatCount(trust.height)}, signed by ${trust.publisher}, published ${formatTime(trust.publishedAt)}. What was before it is not checked`
     : 'the one who signed it. This page has checked no block yet'] as const]),
   ['An answer', 'a server cannot make up a coin, but it can hide one, or a new block. Then ask another one, or your own node'],
   ['Our server', 'it sees your IP address and the addresses you look up'],

@@ -15,7 +15,8 @@ The Receipts, Contract and Developers screens, built on the sheet of `src/ui`.
   and kept only when the reader says so.
 - `DocumentScreen`: one checked document. A payment receipt is drawn the same way as on the Receipts screen.
 - `DevelopersScreen`: `ScreenProps`. The line that brings our package into a program, how to build it, the forgeries the core
-  refuses, and what is still trusted. It uses only `tip`: for its measured time and for the checkpoint and its signer.
+  refuses, and what is still trusted. It uses only `tip`: for its measured time and for the checkpoint, its signer and its
+  date.
 
 ## Depends on
 

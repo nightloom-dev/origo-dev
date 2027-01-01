@@ -14,7 +14,7 @@ import { stubResizeObserver } from '../../src/ui/testing';
 // Built by `npm run wasm:debug`.
 const WASM = resolve('target/wasm32-unknown-unknown/debug/origo_core.wasm');
 const bytes = new Uint8Array(readFileSync(WASM));
-const CHECKPOINT: Trust = { kind: 'checkpoint', publisher: 'nightloom', publishedAt: 1n, height: 299_000n };
+const CHECKPOINT: Trust = { kind: 'checkpoint', publisher: 'nightloom', publishedAt: 1_798_761_600n, height: 299_000n };
 
 const tipWith = (trust: Trust): TipResult => ({
   block: { status: 'verified', reason: null, block: null, checked: [], notChecked: [], facts: null },
@@ -128,13 +128,13 @@ describe('what stands on the page', () => {
     expect(page()).toContain('The last block took1.2 s');
   });
 
-  test('block 0 is named only with a proof from it, a checkpoint with its block and signer', async () => {
+  test('block 0 is named only with a proof from it, a checkpoint with its block, signer and date', async () => {
     await open();
     expect(page()).toContain('This page has checked no block yet');
     expect(page()).not.toContain('block 0');
     cleanup();
     await open(tipWith(CHECKPOINT));
-    expect(page()).toContain('The checkpointblock 299 000, signed by nightloom.');
+    expect(page()).toContain('The checkpointblock 299 000, signed by nightloom, published 2027-01-01 00:00 UTC. What was before it is not checked');
     expect(page()).not.toContain('from block 0');
     cleanup();
     await open(tipWith({ kind: 'history_step', height: 300_000n }));
