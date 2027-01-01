@@ -48,7 +48,7 @@ function view(state: State, chosen: string): SheetProps {
       name: 'What lies here',
       head: ['Slot', ['Since', 'since'], 'Day', ''],
       rows: [
-        { id: 'all', name: 'Everything', number: '87 750', ink, cells: [{ text: '2 slots', ink: 'grey' }, '', ''] },
+        { id: 'all', name: 'Everything', number: '87 750', ink, bare: true, cells: [{ text: '2 slots', ink: 'grey' }, '', ''] },
         ...slots,
       ],
     },

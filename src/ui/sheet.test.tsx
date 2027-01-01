@@ -350,6 +350,26 @@ describe('the place of things', () => {
     rerender(sheet());
     expect(screen.getByText('a card')).toBeDefined();
   });
+
+  test('the page moves to each new form or card, and not when the same one is drawn again', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 2000 } as DOMRect);
+    const moves = vi.mocked(Element.prototype.scrollIntoView).mock.calls;
+    const { rerender } = render(sheet());
+    for (const [extra, count] of [
+      [<form />, 1], [<form />, 1], [<p>a card</p>, 2], [<p key="a">a card</p>, 3], [<p key="b">a card</p>, 4], [<p key="b">a card</p>, 4], [undefined, 4],
+    ] as const) {
+      rerender(sheet({ extra }));
+      await wait();
+      expect(moves).toHaveLength(count);
+    }
+  });
+
+  test('the row of everything in the example does not read as a date on a phone', () => {
+    render(<ExamplePage state="verified" />);
+    const heads = (name: string) => [...rowOf(name).querySelectorAll('td')].map((td) => td.dataset.head).filter(Boolean);
+    expect(heads('Everything')).toEqual([]);
+    expect(heads('Slot 43 522')).toEqual(['since']);
+  });
 });
 
 test.each([false, true])('leaves nothing behind (in the middle of a movement: %s)', async (moving) => {
