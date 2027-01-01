@@ -1,7 +1,8 @@
 // The few controls the site has: an action, a choice, a field and a track that opens between two others.
 import { Fragment, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+import type { ComponentProps, KeyboardEvent, ReactNode, SyntheticEvent } from 'react';
 import { calm } from './motion';
+import { readInput } from './readInput';
 
 const TOLD_MS = 1400;
 const OPENED_MS = 250;
@@ -121,13 +122,27 @@ type FieldProps = Omit<ComponentProps<'input'>, 'placeholder'> & {
   hint: string;
   /** The same in fewer words, for a phone. */
   thin?: string;
+  /** Someone wrote, pasted or dropped a secret. It gets into no other handler: empty the field and say `SECRET_TEXT`. */
+  onSecret?: () => void;
 };
 
 /** A field is a caret and a grey line that says what to write there. The rest of the props, `ref` too, goes to the input. */
-export function Field({ hint, thin, ...more }: FieldProps) {
+export function Field({ hint, thin, onSecret, onChange, onPaste, onDrop, ...more }: FieldProps) {
+  const refused = (e: SyntheticEvent, text: string) => {
+    if (!onSecret || readInput(text).kind !== 'secret') return false;
+    e.preventDefault();
+    onSecret();
+    return true;
+  };
   return (
     <label className="field">
-      <input type="text" placeholder=" " autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={hint} {...more} />
+      <input
+        type="text" placeholder=" " autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label={hint} {...more}
+        onChange={(e) => refused(e, e.target.value) || onChange?.(e)}
+        // A field of one line joins the lines of a phrase into one word, and a short one cuts a key. So the text is looked at before.
+        onPaste={(e) => refused(e, e.clipboardData.getData('text')) || onPaste?.(e)}
+        onDrop={(e) => refused(e, e.dataTransfer.getData('text')) || onDrop?.(e)}
+      />
       <span className="hint" aria-hidden="true">
         <i className="bar" />
         <span className={thin && 'wide'}>{hint}</span>

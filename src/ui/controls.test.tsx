@@ -175,6 +175,27 @@ describe('Field', () => {
     expect(ref.current).toBe(input);
     expect(document.querySelector('.hint .thin')?.textContent).toBe('Address, @name, receipt');
   });
+
+  test('hands a secret to nobody, and looks at it before the browser cuts it or joins its lines', () => {
+    const onSecret = vi.fn(), onChange = vi.fn(), onPaste = vi.fn(), onDrop = vi.fn();
+    render(<Field hint="A note" maxLength={20} {...{ onSecret, onChange, onPaste, onDrop }} />);
+    const input = screen.getByRole('textbox');
+    const give = (text: string) => {
+      const from = { getData: () => text };
+      return [fireEvent.paste(input, { clipboardData: from }), fireEvent.drop(input, { dataTransfer: from })];
+    };
+    const key = 'c0'.repeat(32);
+    expect(give(key)).toEqual([false, false]);
+    expect(give(`${'abandon\n'.repeat(11)}about`)).toEqual([false, false]);
+    fireEvent.change(input, { target: { value: key } });
+    expect(onSecret).toHaveBeenCalledTimes(5);
+    for (const other of [onChange, onPaste, onDrop]) expect(other).not.toHaveBeenCalled();
+
+    expect(give('my savings')).toEqual([true, true]);
+    fireEvent.change(input, { target: { value: 'my savings' } });
+    expect(onSecret).toHaveBeenCalledTimes(5);
+    for (const other of [onChange, onPaste, onDrop]) expect(other).toHaveBeenCalledOnce();
+  });
 });
 
 describe('Track', () => {

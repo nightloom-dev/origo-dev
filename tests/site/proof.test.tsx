@@ -67,6 +67,8 @@ describe('a frozen proof that is dropped on the page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show the proof' }));
     expect(text('.track.proof')).toMatch(/a checkpoint signed by test on/);
+    within(document.querySelector<HTMLElement>('.track.proof')!).getByRole('heading', { name: 'The file says' });
+    expect(document.body.textContent).not.toContain('The server sent');
     expect(document.body.textContent).not.toContain('from block 0');
     expect(text('body')).toMatch(/names are the words of whoever made the file/);
   });

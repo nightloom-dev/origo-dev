@@ -64,3 +64,6 @@ export const CAVEAT_TEXT: Record<Caveat, string> = {
 
 export const OLD_BLOCK_SECONDS = 3600n;
 export const OLD_BLOCK_TEXT = 'This block is more than an hour old. Anything that happened after it is not shown here.';
+
+/** What a field says after it has erased a secret. */
+export const SECRET_TEXT = 'That looks like a secret key. It is cleared.';

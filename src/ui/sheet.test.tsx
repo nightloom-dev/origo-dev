@@ -256,6 +256,15 @@ describe('the proof', () => {
     expect(opened()).toBe(false);
   });
 
+  test('names the server as the source, unless the screen names another one', () => {
+    const { rerender } = render(sheet({ proof }));
+    fireEvent.click(face());
+    screen.getByRole('heading', { name: 'The server sent' });
+    rerender(sheet({ proof: { ...proof, source: 'The file says' } }));
+    screen.getByRole('heading', { name: 'The file says' });
+    expect(screen.queryByText('The server sent')).toBeNull();
+  });
+
   test('closes when there is none any more, and cannot be opened without one', async () => {
     const { rerender } = render(sheet({ proof, groups: [tools] }));
     fireEvent.click(face());

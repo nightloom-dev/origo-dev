@@ -76,6 +76,7 @@ function view({ verdict, trust, places }: FrozenResult, says: Says, one?: Place)
     big: lie ? { ...number, truth } : { ...number, proven: ok },
     facts,
     proof: {
+      source: 'The file says',
       sent: [
         { name: 'The file', text: `${formatMany(places.length, 'place')} at block ${block}, ${formatDay(says.time, true)}`, ink },
         { name: 'State root', text: root, ink },
@@ -93,11 +94,9 @@ function view({ verdict, trust, places }: FrozenResult, says: Says, one?: Place)
 function Snapshot({ result, says }: { result: FrozenResult; says: Says }) {
   const { verdict, places } = result;
   const [chosen, choose] = useState(ALL);
-  // The same address may stand in the file twice.
-  const rows = places.map((place, i) => ({ id: `p${i}`, place }));
   const exact = (micro: bigint) => (micro % MICRO ? `exactly ${formatAmount(micro)}` : '');
-  const row = ({ id, place }: (typeof rows)[number]): SheetRow => ({
-    id,
+  const row = (place: Place): SheetRow => ({
+    id: place.address,
     name: nameOf(place),
     nameInk: 'server',
     number: wholeNoid(place.said),
@@ -118,7 +117,7 @@ function Snapshot({ result, says }: { result: FrozenResult; says: Says }) {
   return (
     <Sheet
       own
-      {...view(result, says, rows.find(({ id }) => id === chosen)?.place)}
+      {...view(result, says, places.find(({ address }) => address === chosen))}
       chosen={chosen}
       choose={choose}
       groups={[{
@@ -129,7 +128,7 @@ function Snapshot({ result, says }: { result: FrozenResult; says: Says }) {
           </div>
         ),
         name: 'Places',
-        rows: [all, ...rows.map(row)],
+        rows: [all, ...places.map(row)],
         after: <p data-ink="device" style={{ padding: '12px var(--m) 0' }}>{AUTHOR}</p>,
       }]}
     />

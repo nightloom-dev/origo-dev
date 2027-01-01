@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { ADDRESS } from './relay';
 
-test.fixme('the landing page is readable without scripts and opens the app', async ({ browser, page }) => {
+// Any well-formed address: nothing is checked here, the page only has to carry it over.
+const ADDRESS = 'o1qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qursnp6gz8';
+
+test('the landing page is readable without scripts and opens the app', async ({ browser, page }) => {
   await page.goto('/');
   await page.getByRole('textbox').first().fill(ADDRESS);
   await page.keyboard.press('Enter');

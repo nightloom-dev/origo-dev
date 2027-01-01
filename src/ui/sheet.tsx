@@ -24,6 +24,8 @@ export type SheetFact = { name: string; nameInk?: Ink } & (Told | { text: ReactE
 export type SheetLine = { name: string; text: ReactNode; ink: Ink };
 
 type SheetProof = {
+  /** The head over `sent`, when it was not a server that sent it. */
+  source?: string;
   sent: SheetLine[];
   checked: SheetLine[];
   /** Under what the device checked. */
@@ -303,12 +305,12 @@ function Facts({ facts, widths }: { facts: SheetFact[]; widths?: number[] }) {
   );
 }
 
-/** Left what came from the server, right what the device made of it. */
-function Sides({ sent, checked, after }: SheetProof) {
+/** Left what was said, mostly by the server, right what the device made of it. */
+function Sides({ source = 'The server sent', sent, checked, after }: SheetProof) {
   return (
     <>
       <div>
-        <h3 data-ink="server">The server sent</h3>
+        <h3 data-ink="server">{source}</h3>
         <Lines lines={sent} />
       </div>
       <div>
