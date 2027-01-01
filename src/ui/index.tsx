@@ -8,12 +8,15 @@ import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 export { shares } from './cut';
 export { Action, Choice, CopyAction, Field, Track } from './controls';
 export * from './format';
+export { Header } from './header';
 export { HIDDEN } from './hidden';
 export { inkOf } from './ink';
+export { Mark } from './mark';
 export { useNow } from './now';
 export { BigNumber, SmallNumber, type NumberHandle } from './number';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
+export { Search, type SearchHandle } from './search';
 export { createStore } from './store';
 export { Words } from './words';
 
