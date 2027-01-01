@@ -3,13 +3,24 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AddressResult, DocumentResult, Engine, FailureCode, Outcome, Status, TipResult } from '../../src/contracts';
+import { ReceiptsScreen } from '../../src/modules/docscreens';
 import { Site } from '../../src/modules/site';
 import { stubResizeObserver } from '../../src/ui/testing';
 
 const ADDRESS = `o1${'q'.repeat(58)}`;
 const NOW = 1_798_761_600;
 const SECRET = /looks like a secret/;
-const RECEIPT = { kind: 'payment_receipt', trust: null } as DocumentResult; // the stand-in for the screen reads the kind only
+const RECEIPT: DocumentResult = {
+  kind: 'payment_receipt',
+  trust: null,
+  verdict: {
+    status: 'well_formed', reason: 'no_verified_block', block: null, checked: ['document_form'], notChecked: [],
+    facts: {
+      txId: 'cd'.repeat(32), from: [ADDRESS], outputs: [{ slotIndex: 1, to: `o1${'p'.repeat(58)}`, value: 7_000_000n }],
+      fee: 1_000n, claimedHeight: 300_000n, claimedTime: BigInt(NOW),
+    },
+  },
+};
 
 function result(status: Status = 'verified', age = 120, serverTip = 300_000n): AddressResult {
   const coins = [
@@ -43,7 +54,7 @@ function open(answer: Outcome<AddressResult> | Promise<Outcome<AddressResult>> =
     freeze: vi.fn<Engine['freeze']>(async () => fail('server_down')),
     checkFrozen: vi.fn<Engine['checkFrozen']>(async () => fail('server_down')),
   };
-  render(<Site engine={engine} documents={({ result }) => <p>Document: {result.kind}</p>} />);
+  render(<Site engine={engine} receipts={ReceiptsScreen} documents={({ result }) => <p>Document: {result.kind}</p>} />);
   return { engine, user: userEvent.setup() };
 }
 
@@ -211,16 +222,17 @@ describe('file', () => {
     const { engine, user } = open();
     if (way === 'chosen') await user.upload(picker(), file());
     else drop();
-    await screen.findByText('Document: payment_receipt');
-    expect(engine.checkDocument).toHaveBeenCalledOnce();
-    expect(new TextDecoder().decode(engine.checkDocument.mock.calls[0]?.[0])).toBe(contents);
+    await screen.findByRole('button', { name: 'Keep it here' });
+    // Once to learn what it is, and once by the screen that shows it.
+    await vi.waitFor(() => expect(engine.checkDocument).toHaveBeenCalledTimes(2));
+    for (const [bytes] of engine.checkDocument.mock.calls) expect(new TextDecoder().decode(bytes)).toBe(contents);
     expect(window.location.hash).toBe('#receipts');
     for (const call of [fetched, engine.checkAddress, engine.freeze, engine.checkFrozen, engine.playLie]) expect(call).not.toHaveBeenCalled();
     expect(localStorage).toHaveLength(0);
   });
 
   test.each<[DocumentResult['kind'], string]>([
-    ['contract_receipt', '#receipts'],
+    ['contract_receipt', '#contract'],
     ['contract', '#contract'],
     ['voting_recovery', '#contract'],
   ])('with a %s opens %s and is still there after another screen', async (kind, hash) => {
@@ -232,6 +244,31 @@ describe('file', () => {
     expect(screen.queryByText(`Document: ${kind}`)).toBeNull();
     await go(hash);
     screen.getByText(`Document: ${kind}`);
+  });
+
+  test('with a payment is on the Receipts screen after another screen, and is kept only when the reader says so', async () => {
+    const { user } = open();
+    drop();
+    await screen.findByRole('button', { name: 'Keep it here' });
+    await go('#lab');
+    await go('#receipts');
+    expect(localStorage).toHaveLength(0);
+    await user.click(await screen.findByRole('button', { name: 'Keep it here' }));
+    expect(screen.queryByRole('button', { name: 'Keep it here' })).toBeNull();
+    expect(localStorage).toHaveLength(1);
+  });
+
+  test('dropped on the Receipts screen takes the place of the one before', async () => {
+    window.history.replaceState(null, '', '#receipts');
+    const { engine } = open();
+    await screen.findByText(/You keep no receipts here/);
+    expect(document.querySelectorAll('.sheet')).toHaveLength(1); // a sheet in a sheet has double margins
+    drop();
+    await vi.waitFor(() => expect(engine.checkDocument).toHaveBeenCalledTimes(2));
+    fireEvent.drop(window, { dataTransfer: { files: [new File(['{"tx":"other"}'], 'b.receipt')], types: ['Files'] } });
+    await vi.waitFor(() => expect(engine.checkDocument).toHaveBeenCalledTimes(4));
+    expect(new TextDecoder().decode(engine.checkDocument.mock.lastCall?.[0])).toBe('{"tx":"other"}');
+    expect(screen.getByRole('table', { name: 'Your receipts' }).querySelectorAll('tbody tr')).toHaveLength(1);
   });
 
   test('that is not a document leaves the reader where they are and says so', async () => {
@@ -267,7 +304,7 @@ describe('routes', () => {
     ['', 'Origo', 'Origo app'],
     ['#check', 'Origo', 'Origo app'],
     ['#portfolio', 'Portfolio', 'Portfolio – Origo'],
-    ['#receipts', 'Receipts', 'Receipts – Origo'],
+    ['#receipts', 'Your receipts', 'Receipts – Origo'],
     ['#contract', 'Contract', 'Contract – Origo'],
     ['#developers', 'Developers', 'Developers – Origo'],
     ['#lab', 'Lie lab', 'Lie lab – Origo'],
@@ -303,12 +340,12 @@ describe('routes', () => {
   test('the way back returns to the screen before', async () => {
     const { user } = open();
     await user.click(screen.getByRole('link', { name: 'Receipts' }));
-    await heading('Receipts');
+    await heading('Your receipts');
     expect(screen.getByRole('link', { name: 'Receipts' }).getAttribute('aria-current')).toBe('page');
     await user.click(screen.getByRole('link', { name: 'Lie lab' }));
     await heading('Lie lab');
     act(() => window.history.back());
-    await heading('Receipts');
+    await heading('Your receipts');
     expect(screen.getByRole('link', { name: 'Lie lab' }).getAttribute('aria-current')).toBeNull();
   });
 

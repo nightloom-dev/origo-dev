@@ -11,19 +11,17 @@ import { CheckScreen, Plain } from './screens';
 
 const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen };
 
-const NO_FILE = 'Choose a file, or drop it on the page. It is read on this device.';
-const EMPTY_TEXT: Partial<Record<Word, string>> = { receipts: NO_FILE, contract: NO_FILE };
+const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or drop it on the page. It is read on this device.' };
 
-/** The screen a file opens. */
-type FileWord = 'receipts' | 'contract';
-const FILE_SCREEN: Record<Exclude<DocumentResult['kind'], 'unknown'>, FileWord> = {
-  payment_receipt: 'receipts',
-  contract_receipt: 'receipts',
-  contract: 'contract',
-  voting_recovery: 'contract',
-};
+interface SiteProps {
+  engine: Engine;
+  /** The list of payment receipts. It checks the file it is given by itself, and keeps it only when the reader says so. */
+  receipts: ComponentType<ScreenProps & { file: Uint8Array | null }>;
+  /** Everything else a file can be: a contract, the recovery details of a vote, the receipt of a contract. */
+  documents: ComponentType<{ result: DocumentResult }>;
+}
 
-export function Site({ engine, documents: Document }: { engine: Engine; documents: ComponentType<{ result: DocumentResult }> }) {
+export function Site({ engine, receipts: Receipts, documents: Document }: SiteProps) {
   const [chain] = useState(() => createChain(engine));
   const [store] = useState(createStore);
   const { said, tip, online } = useSyncExternalStore(chain.subscribe, chain.live);
@@ -33,7 +31,8 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
     return { at, arg, visit: 0 };
   });
   // Files live in memory until the page is closed. They never get into its address or the storage by themselves.
-  const [files, setFiles] = useState<Partial<Record<Word, DocumentResult>>>({});
+  const [receipt, setReceipt] = useState<Uint8Array | null>(null);
+  const [contract, setContract] = useState<DocumentResult | null>(null);
   const [reading, setReading] = useState(false);
   const search = useRef<SearchHandle>(null);
   const turn = useRef(0);
@@ -109,14 +108,18 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
     if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
     const { value } = outcome;
     if (value.kind === 'unknown') return 'This is not a receipt or a contract. Nothing was sent anywhere.';
-    const word = FILE_SCREEN[value.kind];
-    setFiles((all) => ({ ...all, [word]: value }));
-    window.location.hash = `#${word}`;
+    if (value.kind === 'payment_receipt') {
+      setReceipt(bytes);
+      window.location.hash = '#receipts';
+    } else {
+      setContract(value);
+      window.location.hash = '#contract';
+    }
     return undefined;
   };
 
   const Screen = SCREENS[at];
-  const file = files[at];
+  const given = { engine, tip, arg, store };
   return (
     <>
       <Header at={at} said={said} proven={tip?.block.block?.height ?? null} offline={!online} open={openFile} search={search} />
@@ -126,12 +129,14 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
             Checking…
           </p>
         )}
-        {Screen ? (
-          <Screen key={visit} engine={engine} tip={tip} arg={arg} store={store} />
+        {at === 'receipts' ? (
+          <Receipts key={visit} {...given} file={receipt} />
+        ) : Screen ? (
+          <Screen key={visit} {...given} />
         ) : (
           <Plain>
             <h1 className="statement">{nameOf(at)}</h1>
-            {file ? <Document result={file} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
+            {at === 'contract' && contract ? <Document result={contract} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
           </Plain>
         )}
       </main>
