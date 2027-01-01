@@ -235,7 +235,7 @@ describe('stop', () => {
     const signals = [...added.mock.calls, ...own.mock.calls].map(([type, , options]) => ({ type, signal: (options as AddEventListenerOptions | undefined)?.signal }))
       .filter(({ type }) => type !== 'abort');
     expect(new Set(signals.map(({ type }) => type))).toEqual(new Set(['click', 'pointermove', 'pointerleave', 'pointerdown', 'mousedown',
-      'pointerup', 'pointercancel', 'input', 'blur', 'keydown', 'resize', 'hashchange']));
+      'pointerup', 'pointercancel', 'input', 'blur', 'keydown', 'resize', 'hashchange', 'focus', 'submit', 'offline', 'online']));
     stop();
     for (const { type, signal } of signals) expect(signal?.aborted, type).toBe(true);
   });

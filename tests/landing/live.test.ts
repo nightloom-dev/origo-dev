@@ -152,6 +152,18 @@ test('after the stop nothing answers', () => {
   expect(field.value).toBe('12345');
 });
 
+test('the stop leaves no timer behind', async () => {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true });
+  const field = $<HTMLInputElement>('#find');
+  type(field, KEY);
+  field.blur();
+  $('[data-copy]').click();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(vi.getTimerCount()).toBe(2);
+  stop();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 // Every number a reader sees comes from somewhere, or stands in a scene that calls itself an example.
 const SOURCES: Record<string, string> = {
   'in 21 minutes': 'the network keeps the bodies of 42 blocks, one in 30 seconds',

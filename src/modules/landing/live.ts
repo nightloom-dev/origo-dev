@@ -57,6 +57,7 @@ export function startLive(page: Document, open = (url: string) => location.assig
       answer(read.kind === 'secret' ? SECRET : UNKNOWN);
       askAgain();                                          // a click on the button took the focus before the answer came
     }, { signal });
+    signal.addEventListener('abort', () => clearTimeout(later), { once: true });
   }
   $('.on-ink .find').addEventListener('click', () => $('#find').focus({ preventScroll: true }), { signal });
 
@@ -88,13 +89,16 @@ export function startLive(page: Document, open = (url: string) => location.assig
 
   for (const b of $$('[data-copy]')) {
     const was = b.textContent;
+    let back = 0;
     b.addEventListener('click', async () => {
       // A page without https has no clipboard.
       const clipboard = navigator.clipboard as Clipboard | undefined;
       const copied = await clipboard?.writeText(b.dataset.copy!).then(() => true, () => false);
       b.textContent = copied ? 'Copied' : 'Select it and copy it by hand';
-      setTimeout(() => { b.textContent = was; }, 1600);
+      clearTimeout(back);
+      if (!signal.aborted) back = window.setTimeout(() => { b.textContent = was; }, 1600);
     }, { signal });
+    signal.addEventListener('abort', () => clearTimeout(back), { once: true });
   }
 
   return () => stop.abort();
