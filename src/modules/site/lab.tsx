@@ -1,7 +1,9 @@
 // Lie to your device: four ways to cheat an ordinary client, and below, who tells the truth at this moment.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Lie, LieResult, Outcome } from '../../contracts';
-import { Action, Choice, Field, ProofAction, Sheet, formatCount, formatMany, formatTook, readInput, useNow, type ScreenProps, type SheetRow } from '../../ui';
+import {
+  Action, Choice, Field, ProofAction, SECRET_TEXT, Sheet, formatCount, formatMany, formatTook, readInput, useNow, type ScreenProps, type SheetRow,
+} from '../../ui';
 import { calm } from '../../ui/motion';
 import type { Live } from './chain';
 import { FAILURE_TEXT } from './failure';
@@ -15,7 +17,6 @@ const TYPED_MS = 420;
 const AGREE_MS = 520;
 /** A receipt of a payment and a contract are far smaller. */
 const MAX_FILE = 1024 * 1024;
-const SECRET = 'That looks like a secret key. It is cleared.';
 
 type Things = { address: string; receipt: Uint8Array | null; contract: Uint8Array | null };
 
@@ -39,6 +40,7 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
   /** The number of the reader, in micro-NOID. */
   const [claim, setClaim] = useState<bigint | null>(null);
   const [typed, setTyped] = useState('');
+  const [cleared, setCleared] = useState(false);
   // What the reader keeps here comes first: nothing has to be typed then.
   const [things, setThings] = useState<Things>(() => {
     const { watch, receipts, contracts } = store.lists();
@@ -90,25 +92,30 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
     return () => clearTimeout(wait);
   }, [played, falls]);
 
-  const pick = (next: LieId) => {
-    clearTimeout(timer.current);
-    setTyped('');
-    setClaim(null);
+  const turnTo = (next: LieId) => {
     setId(next);
-    setGiving(false);
-    start();
     // Replaced and not followed: the screen stays, and so does what the reader has given it.
     window.history.replaceState(window.history.state, '', `#lab-${next}`);
   };
-  const type = (text: string) => {
+  const write = (number: string, secret = false) => {
     clearTimeout(timer.current);
-    if (readInput(text).kind === 'secret') return setTyped('');
-    const number = /^\d{0,7}(\.\d{0,6})?/.exec(text.replace(/[^\d.]/g, ''))?.[0] ?? '';
     setTyped(number);
+    setCleared(secret);
+  };
+  const pick = (next: LieId) => {
+    write('');
+    setClaim(null);
+    turnTo(next);
+    setGiving(false);
+    start();
+  };
+  const type = (text: string) => {
+    const number = /^\d{0,7}(\.\d{0,6})?/.exec(text.replace(/[^\d.]/g, ''))?.[0] ?? '';
+    write(number);
     if (!/\d/.test(number)) return;
     timer.current = setTimeout(() => {
       const [noid = '', fraction = ''] = number.split('.');
-      setId('inflated-balance');
+      turnTo('inflated-balance');
       setClaim(BigInt(noid || '0') * MICRO + BigInt(fraction.padEnd(6, '0')));
       start();
     }, TYPED_MS);
@@ -141,7 +148,11 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
             before: (
               <div className="tools second">
                 <form className="inline" onSubmit={(e) => e.preventDefault()}>
-                  <Field id="own-lie" hint="Or say a number of your own" inputMode="decimal" value={typed} onChange={(e) => type(e.target.value)} />
+                  <Field
+                    id="own-lie" hint="Or say a number of your own" inputMode="decimal"
+                    value={typed} onChange={(e) => type(e.target.value)} onSecret={() => write('', true)}
+                  />
+                  <p role="status" data-ink="device">{cleared && SECRET_TEXT}</p>
                 </form>
                 {needs && lie && !stuck && <Action id="another" label={`Take another ${needs}`} run={() => setGiving(!giving)} />}
                 {lie && <Action id="again" label="Play it again" run={start} />}
@@ -176,15 +187,13 @@ function GiveForm({ need, give, focus }: { need: Need; give: (more: Partial<Thin
   const picker = useRef<HTMLInputElement>(null);
   const [hint, thin] = HINTS[need];
 
-  /** Whether it was a secret. Then the field is empty and says so. */
-  const refused = (what: string | Uint8Array) => {
-    const secret = readInput(what).kind === 'secret';
-    if (secret) setText('');
-    tell(secret ? SECRET : '');
-    return secret;
+  const write = (next: string, answer = '') => {
+    setText(next);
+    tell(answer);
   };
   const take = (bytes: Uint8Array) => {
-    if (!refused(bytes)) give(need === 'receipt' ? { receipt: bytes } : { contract: bytes });
+    if (readInput(bytes).kind === 'secret') write('', SECRET_TEXT);
+    else give(need === 'receipt' ? { receipt: bytes } : { contract: bytes });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -202,10 +211,7 @@ function GiveForm({ need, give, focus }: { need: Need; give: (more: Partial<Thin
     <form className="add give" onSubmit={submit}>
       <Field
         id="real" hint={hint} thin={thin} autoFocus={focus} value={text}
-        onChange={({ target }) => !refused(target.value) && setText(target.value)}
-        // The field would join the lines of a phrase into one word, and nobody would know it for a secret any more.
-        onPaste={(e) => refused(e.clipboardData.getData('text')) && e.preventDefault()}
-        onDrop={(e) => refused(e.dataTransfer.getData('text')) && e.preventDefault()}
+        onChange={(e) => write(e.target.value)} onSecret={() => write('', SECRET_TEXT)}
       />
       <Action id="give" type="submit" label="Lie about it" />
       {need !== 'address' && <Action id="give-file" label="Open its file" run={() => picker.current?.click()} />}

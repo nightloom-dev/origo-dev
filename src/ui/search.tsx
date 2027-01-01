@@ -1,9 +1,10 @@
 // One field for everything the reader may hold in hand: an address, a receipt, a contract, a file.
 // It opens in the page and pushes the rest down.
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
-import type { ReactNode, Ref, SyntheticEvent } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Action, Field, Track } from './controls';
 import { readInput } from './readInput';
+import { SECRET_TEXT } from './text';
 
 const ADDRESS_LENGTH = 60;
 /** A frozen proof is the largest file there is: its headers alone can take megabytes. */
@@ -120,13 +121,6 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
     }
     return false;
   };
-  // A field of one line joins the lines of a phrase into one word, so what is pasted or dropped is looked at before that.
-  const guard = (e: SyntheticEvent, from: DataTransfer) => {
-    if (recognize(from.getData('text')).kind !== 'secret') return;
-    e.preventDefault();
-    setText('');
-    show(SECRET);
-  };
   const read = async (file: File) => {
     let refused = true;
     if (file.size > MAX_FILE) show({ kind: 'not', why: 'This file is too big for a receipt or a contract. Nothing was sent anywhere.' });
@@ -213,8 +207,10 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
             aria-controls="finder"
             value={text}
             onChange={(e) => ask(e.target.value)}
-            onPaste={(e) => guard(e, e.clipboardData)}
-            onDrop={(e) => guard(e, e.dataTransfer)}
+            onSecret={() => {
+              setText('');
+              show(SECRET);
+            }}
             onFocus={(e) => {
               // Coming back from the list is not coming from elsewhere.
               const from = e.relatedTarget;
@@ -273,7 +269,7 @@ function Found({ answer, go, pick }: { answer: Answer; go: (to: string | Uint8Ar
       {answer.kind === 'secret' && (
         <>
           <p className="statement" data-ink="device">
-            That looks like a secret key. It is cleared.
+            {SECRET_TEXT}
           </p>
           <p>Origo never needs one. Whoever asks you for it wants your NOID.</p>
         </>

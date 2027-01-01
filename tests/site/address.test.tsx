@@ -152,7 +152,7 @@ test('is watched with a note, and no longer', async () => {
 test('a secret in the note is cleared and not kept', async () => {
   const { store, user } = await show(answer());
   await user.click(screen.getByRole('button', { name: 'Watch it' }));
-  await user.paste('c0'.repeat(32));
+  await user.paste(`the key of my savings at home, do not lose it: ${'c0'.repeat(32)}`); // longer than a note can be
   expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
   screen.getByText('That looks like a secret key. It is cleared.');
   expect(store.lists().watch).toEqual([]);

@@ -25,7 +25,7 @@ export type { SearchHandle } from './search';
 export { ShareCard } from './shareCard';
 export { ProofAction, Sheet, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow } from './sheet';
 export { createStore } from './store';
-export { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT } from './text';
+export { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, SECRET_TEXT } from './text';
 export { Words } from './words';
 
 // The fields of a verdict, so a screen can spread one into the card.

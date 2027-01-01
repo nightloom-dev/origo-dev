@@ -24,7 +24,7 @@ src/contracts, src/ui.
 - The layout is `Sheet` of `src/ui`; a screen only fills it. The source of a screen is `docs/spec/sources/design/app/screens/`.
 - Address is `address.tsx`. Black only for a verified answer of a server that is not behind. "From block 0" only for a proven history.
 - States of every screen: computing, verified, not verified, forgery, server down, server behind.
-- 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored.
+- 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored. A field for free text gets `onSecret`.
 - Check shows the real stages of `checkTip`. The stages carry no height, so the number is empty until the first answer comes.
   Its plate (`plate.ts`) crosses the page once, only during the first check, and a wheel or a key removes it.
 - The card for X is offered only while the newest answer is verified. It is a snapshot: a later block does not change it.
