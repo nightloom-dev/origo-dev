@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import type { DocumentResult, Engine } from '../../contracts';
-import { Header, createStore, type ScreenProps, type SearchHandle } from '../../ui';
+import { Header, base64, createStore, type ScreenProps, type SearchHandle } from '../../ui';
 import { AddressScreen } from './address';
 import { createChain } from './chain';
 import { FAILURE_TEXT } from './failure';
@@ -12,19 +12,17 @@ import { CheckScreen, Plain } from './screens';
 
 const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen, portfolio: PortfolioScreen };
 
-const NO_FILE = 'Choose a file, or drop it on the page. It is read on this device.';
-const EMPTY_TEXT: Partial<Record<Word, string>> = { receipts: NO_FILE, contract: NO_FILE };
+const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or drop it on the page. It is read on this device.' };
 
-/** The screen a file opens. */
-type FileWord = 'receipts' | 'contract';
-const FILE_SCREEN: Record<Exclude<DocumentResult['kind'], 'unknown'>, FileWord> = {
-  payment_receipt: 'receipts',
-  contract_receipt: 'receipts',
-  contract: 'contract',
-  voting_recovery: 'contract',
-};
+interface SiteProps {
+  engine: Engine;
+  /** The list of payment receipts. It checks the file it is given by itself, and keeps it only when the reader says so. */
+  receipts: ComponentType<ScreenProps & { file: Uint8Array | null }>;
+  /** Everything else a file can be: a contract, the recovery details of a vote, the receipt of a contract. */
+  documents: ComponentType<{ result: DocumentResult }>;
+}
 
-export function Site({ engine, documents: Document }: { engine: Engine; documents: ComponentType<{ result: DocumentResult }> }) {
+export function Site({ engine, receipts: Receipts, documents: Document }: SiteProps) {
   const [chain] = useState(() => createChain(engine));
   const [store] = useState(createStore);
   const { said, tip, online } = useSyncExternalStore(chain.subscribe, chain.live);
@@ -34,7 +32,10 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
     return { at, arg, visit: 0 };
   });
   // Files live in memory until the page is closed. They never get into its address or the storage by themselves.
-  const [files, setFiles] = useState<Partial<Record<Word, DocumentResult>>>({});
+  const [receipt, setReceipt] = useState<Uint8Array | null>(null);
+  /** The receipt the reader has removed from the list they keep. It is not shown to them again. */
+  const removed = useRef<Uint8Array>(undefined);
+  const [contract, setContract] = useState<DocumentResult | null>(null);
   const [reading, setReading] = useState(false);
   const search = useRef<SearchHandle>(null);
   const turn = useRef(0);
@@ -48,7 +49,11 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
     turn.current++; // the reader has gone on: a file that is still being checked does not call them back
     setReading(false);
     const place = placeOf(window.location.hash);
-    const change = () => setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
+    const change = () => {
+      setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
+      // Only on the way to another screen: a new file would take away what else the reader has open on this one.
+      setReceipt((last) => (last === removed.current ? null : last));
+    };
     if (place.at !== at && 'startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       // A transition that is skipped for a newer one is not an error.
       document.startViewTransition(() => flushSync(change)).ready.catch(() => {});
@@ -62,6 +67,19 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
+
+  useEffect(() => {
+    if (!receipt) return;
+    const id = base64(receipt);
+    const isKept = () => store.lists().receipts.some(({ file }) => base64(file) === id);
+    let kept = isKept();
+    return store.subscribe(() => {
+      const before = kept;
+      kept = isKept();
+      if (kept) removed.current = undefined;
+      else if (before) removed.current = receipt;
+    });
+  }, [store, receipt]);
 
   useLayoutEffect(() => {
     document.title = titleOf(at);
@@ -110,14 +128,18 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
     if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
     const { value } = outcome;
     if (value.kind === 'unknown') return 'This is not a receipt or a contract. Nothing was sent anywhere.';
-    const word = FILE_SCREEN[value.kind];
-    setFiles((all) => ({ ...all, [word]: value }));
-    window.location.hash = `#${word}`;
+    if (value.kind === 'payment_receipt') {
+      setReceipt(bytes);
+      window.location.hash = '#receipts';
+    } else {
+      setContract(value);
+      window.location.hash = '#contract';
+    }
     return undefined;
   };
 
   const Screen = SCREENS[at];
-  const file = files[at];
+  const given = { engine, tip, arg, store };
   return (
     <>
       <Header at={at} said={said} proven={tip?.block.block?.height ?? null} offline={!online} open={openFile} search={search} />
@@ -127,12 +149,14 @@ export function Site({ engine, documents: Document }: { engine: Engine; document
             Checking…
           </p>
         )}
-        {Screen ? (
-          <Screen key={visit} engine={engine} tip={tip} arg={arg} store={store} />
+        {at === 'receipts' ? (
+          <Receipts key={visit} {...given} file={receipt} />
+        ) : Screen ? (
+          <Screen key={visit} {...given} />
         ) : (
           <Plain>
             <h1 className="statement">{nameOf(at)}</h1>
-            {file ? <Document result={file} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
+            {at === 'contract' && contract ? <Document result={contract} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
           </Plain>
         )}
       </main>

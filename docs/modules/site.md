@@ -31,6 +31,8 @@ src/contracts, src/ui.
   and the sum of the others stays, in olive. A false proof is told before any other failure. A tip that comes during the wait
   starts a check when the wait is over. Only `checkAddress` goes out, and a note has no way into it.
 - A new screen takes `ScreenProps` and goes into `SCREENS` in `index.tsx`. `Plain` holds the screens that do not use `Sheet` yet.
-- A file opens its own screen and lives in memory until the page is closed: receipts on `#receipts`, a contract and the
-  recovery details of a vote on `#contract`. It never gets into the page address or the storage by itself.
+- A file opens its own screen and lives in memory until the page is closed: the receipt of a payment on `#receipts`; a
+  contract, its receipt and the recovery details of a vote on `#contract`. It never gets into the page address or the
+  storage by itself. A receipt that was kept and then removed is forgotten on the way to another screen.
+- The shell checks a file to learn its kind. `#receipts` gets the bytes and checks them again; `#contract` gets the result.
 - Only `src/app` may import the document screens and pass them in.
