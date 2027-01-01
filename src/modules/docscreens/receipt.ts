@@ -9,11 +9,14 @@ import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT } from '../../ui/text';
 /** `null` while the device is checking. */
 export type Answer = Outcome<DocumentResult> | null;
 
+/** Whether two files are one. */
+export const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+
 const MICRO = 1_000_000n;
 /** Nodes throw the body of a block away after this many blocks. */
 const KEPT_BLOCKS = 42n;
 
-const FAILED: Record<FailureCode, string> = {
+export const FAILED: Record<FailureCode, string> = {
   server_down: 'The server does not answer,\nso your device cannot check it.',
   server_busy: 'The server is busy now,\nso your device cannot check it.',
   server_answer: 'The server sent something else,\nso your device cannot check it.',
@@ -57,7 +60,8 @@ function paymentView(verdict: Verdict<PaymentFacts>, facts: PaymentFacts, trust:
   const line = (name: string, text: string): SheetLine => ({ name, text, ink });
   const checked: SheetLine[] = verdict.checked.map((check) => ({ name: CHECK_TEXT[check], text: 'holds', ink: proven ? 'proven' : 'device' }));
   if (!proven && reason) {
-    const text = REASON_TEXT[reason] + (other ? ' The receipt may come from a branch that lost.' : '');
+    // "Another block" holds only as far as the checkpoint does, so this names who signed it.
+    const text = REASON_TEXT[reason] + (other ? ` ${checkedFrom(trust)} The receipt may come from a branch that lost.` : '');
     checked.push({ name: CHECK_TEXT.main_chain, text, ink: 'device' });
   }
 
@@ -134,7 +138,7 @@ function nodesKeep({ status, reason }: Verdict<PaymentFacts>, height: bigint, ti
   return left > 0n ? `Yes, for ${formatSpan(left)} more` : `No, for ${formatSpan(-left)}`;
 }
 
-function checkedFrom(trust: Trust | null): string {
+export function checkedFrom(trust: Trust | null): string {
   if (!trust) return 'Your device checked it.';
   return trust.kind === 'history_step'
     ? 'Your device checked it from block 0.\nNo server was trusted.'

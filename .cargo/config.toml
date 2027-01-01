@@ -1,0 +1,8 @@
+[build]
+# Without it the .wasm names the folders of the machine that built it. A path is relative to the folder above `.cargo`.
+rustc-wrapper = "crates/wasm/remap-paths.sh"
+
+[target.wasm32-unknown-unknown]
+# Cargo does not rebuild when the wrapper changes, but it does when a flag changes. Rename this one with the script, so
+# that a build folder or a cache does not keep modules with the old paths.
+rustflags = ["--cfg=remapped_paths"]

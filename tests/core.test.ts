@@ -16,6 +16,12 @@ test('the module imports nothing', async () => {
   expect(WebAssembly.Module.imports(await WebAssembly.compile(readFileSync(WASM)))).toEqual([]);
 });
 
+test('the module does not name the folders of the machine that built it', () => {
+  const bytes = readFileSync(WASM).toString('latin1');
+  expect(bytes).toContain('/cargo/registry/src/');
+  expect(bytes).not.toMatch(/(?<!\/cargo)\/registry\/src\//);
+});
+
 test('a 64-bit number above 2^53 reaches the core as it is', () => {
   const huge = 2n ** 64n - 1n;
   const proof = { height: huge, blockHash: ZERO, logSlots: 24, slots: [], siblings: [] };

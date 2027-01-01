@@ -292,10 +292,75 @@ describe('file', () => {
 
   test('that is not a document leaves the reader where they are and says so', async () => {
     window.history.replaceState(null, '', '#lab');
-    open(undefined, ok({ kind: 'unknown', trust: null }));
+    const { engine } = open(undefined, ok({ kind: 'unknown', trust: null }));
+    engine.checkFrozen.mockResolvedValue(ok({
+      verdict: { status: 'unverified', reason: 'not_supported_here', block: null, checked: [], notChecked: [], facts: null }, trust: null, says: null, places: [],
+    }));
     drop();
+    vi.mocked(window.scrollTo).mockClear();
     await screen.findByText(/This is not a receipt or a contract/);
     expect(window.location.hash).toBe('#lab');
+    // The answer stands in the header, which may be far above the place where the file was dropped.
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+  });
+
+  const INVITE = 'Drop it anywhere. Your device reads it here.';
+  const finder = () => document.getElementById('finder')!;
+  const held = { dataTransfer: { types: ['Files'] } };
+
+  test('held over the page is invited until it leaves the page or is dropped', async () => {
+    open();
+    const [first, second] = [document.querySelector('header')!, document.querySelector('main')!];
+    fireEvent.dragEnter(first, { dataTransfer: { types: ['text/plain'] } });
+    expect(finder().classList.contains('open')).toBe(false);
+
+    fireEvent.dragEnter(first, held);
+    fireEvent.dragEnter(second, held);
+    fireEvent.dragLeave(first, held);
+    screen.getByText(INVITE);
+    expect(finder().classList.contains('open')).toBe(true);
+    fireEvent.dragLeave(second, held);
+    expect(finder().classList.contains('open')).toBe(false);
+
+    fireEvent.dragEnter(first, held);
+    drop();
+    expect(finder().classList.contains('open')).toBe(false);
+    await screen.findByRole('button', { name: 'Keep it here' });
+  });
+
+  test('held over the page and taken away leaves the answer that was there', async () => {
+    const { user } = open();
+    await user.type(field(), 'o1abc');
+    fireEvent.dragEnter(window, held);
+    screen.getByText(INVITE);
+    expect(screen.queryByText(/This is not an address/)).toBeNull();
+    fireEvent.dragLeave(window, held);
+    screen.getByText(/This is not an address/);
+    expect(screen.queryByText(INVITE)).toBeNull();
+  });
+
+  test('that the receipts screen holds and does not keep comes back after another screen, until it lets it go', async () => {
+    window.history.replaceState(null, '', '#receipts');
+    const pasted = new Uint8Array([1, 2, 3]);
+    const engine = { checkTip: async () => fail('server_down') } as Partial<Engine> as Engine;
+    render(
+      <Site
+        engine={engine} documents={() => null}
+        receipts={({ file, hold }) => (
+          <>
+            <p>Held: {file?.length ?? 'nothing'}</p>
+            <button type="button" onClick={() => hold(pasted)}>Hold</button>
+            <button type="button" onClick={() => hold(null)}>Let go</button>
+          </>
+        )}
+      />,
+    );
+    for (const [name, text] of [['Hold', 'Held: 3'], ['Let go', 'Held: nothing']] as const) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      await go('#lab');
+      await go('#receipts');
+      screen.getByText(text);
+    }
   });
 
   test('that could not be checked shows why', async () => {
@@ -336,7 +401,7 @@ describe('routes', () => {
     expect(window.location.hash).toBe(hash);
   });
 
-  test.each(['#vaults', '#vaults-votes', '#name', '#name-mira', '#nothing', '#constructor', '#/address/'])('%s leads to Check', async (hash) => {
+  test.each(['#vaults', '#vaults-funds', '#vaults-exchange', '#vaults-pools', '#vaults-votes', '#name', '#name-mira', '#nothing', '#constructor', '#/address/'])('%s leads to Check', async (hash) => {
     open();
     await go('#lab');
     await go(hash);

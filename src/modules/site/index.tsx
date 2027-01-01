@@ -7,22 +7,32 @@ import { AddressScreen } from './address';
 import { createChain, type Live } from './chain';
 import { CheckScreen } from './check';
 import { FAILURE_TEXT } from './failure';
+import { LabScreen } from './lab';
 import { PortfolioScreen } from './portfolio';
+import { ProofScreen, type Opened } from './proof';
 import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
 import { Plain } from './screens';
+import { isVault } from './vaultfile';
 
 const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live }>>> = {
   check: CheckScreen,
   address: AddressScreen,
-  portfolio: PortfolioScreen,
+  lab: LabScreen,
 };
 
 const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or drop it on the page. It is read on this device.' };
 
+/** The name of the format inside such a file. Only for showing the screen while the check still runs: what it is, the engine says. */
+const FROZEN = 'origo-frozen-proof';
+
 interface SiteProps {
   engine: Engine;
   /** The list of payment receipts. It checks the file it is given by itself, and keeps it only when the reader says so. */
-  receipts: ComponentType<ScreenProps & { file: Uint8Array | null }>;
+  receipts: ComponentType<ScreenProps & {
+    file: Uint8Array | null;
+    /** Told which receipt is in sight but not kept, or null. It comes back as `file` after another screen. */
+    hold: (file: Uint8Array | null) => void;
+  }>;
   /** Everything else a file can be: a contract, the recovery details of a vote, the receipt of a contract. */
   documents: ComponentType<{ result: DocumentResult }>;
 }
@@ -42,6 +52,9 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
   /** The receipt the reader has removed from the list they keep. It is not shown to them again. */
   const removed = useRef<Uint8Array>(undefined);
   const [contract, setContract] = useState<DocumentResult | null>(null);
+  const [frozen, setFrozen] = useState<Opened>();
+  /** It waits on the portfolio for its password, and no longer than the reader is there. */
+  const [vault, setVault] = useState<Uint8Array>();
   const [reading, setReading] = useState(false);
   const search = useRef<SearchHandle>(null);
   const turn = useRef(0);
@@ -55,6 +68,7 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     turn.current++; // the reader has gone on: a file that is still being checked does not call them back
     setReading(false);
     const place = placeOf(window.location.hash);
+    if (place.at !== 'portfolio') setVault(undefined);
     const change = () => {
       setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
       // Only on the way to another screen: a new file would take away what else the reader has open on this one.
@@ -103,11 +117,22 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
       if (event.key === 'Tab') classList.add('keys');
     };
     const pointer = () => classList.remove('keys');
+    // The next element is entered before the last one is left, so only the way out of the page leaves the one entered last.
+    let entered: EventTarget | null = null;
+    const enter = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      entered = event.target;
+      search.current?.invite(true);
+    };
+    const leave = (event: DragEvent) => {
+      if (event.target === entered) search.current?.invite(false);
+    };
     // A file can be dropped anywhere on the page. Without this the browser would open it instead.
     const over = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
     };
     const drop = (event: DragEvent) => {
+      search.current?.invite(false);
       const file = event.dataTransfer?.files[0];
       if (!file) return;
       event.preventDefault();
@@ -115,25 +140,57 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', pointer);
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
       document.removeEventListener('keydown', key);
       document.removeEventListener('pointerdown', pointer);
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };
   }, []);
 
+  const openFrozen = async (file: Uint8Array, asked: number): Promise<string | undefined> => {
+    const show = (opened: Opened) => {
+      setFrozen(opened);
+      window.location.hash = '#proof';
+    };
+    const check = engine.checkFrozen(file);
+    if (new TextDecoder().decode(file).includes(FROZEN)) {
+      // It can take seconds, so its screen opens now. The answer finds it there unless another file has taken its place.
+      show({ file });
+      void check.then((outcome) => setFrozen((now) => (now?.file === file ? { file, outcome } : now)));
+      return undefined;
+    }
+    setReading(true);
+    const outcome = await check;
+    if (asked !== turn.current) return undefined;
+    setReading(false);
+    if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
+    const { status, reason } = outcome.value.verdict;
+    if (status === 'unverified' && reason === 'not_supported_here') return 'This is not a receipt or a contract, a frozen proof or a vault file. Nothing was sent anywhere.';
+    show({ file, outcome });
+    return undefined;
+  };
   const openFile = async (bytes: Uint8Array): Promise<string | undefined> => {
     const asked = ++turn.current;
+    if (isVault(bytes)) {
+      setReading(false);
+      setVault(bytes);
+      window.location.hash = '#portfolio';
+      return undefined;
+    }
     setReading(true);
     const outcome = await engine.checkDocument(bytes);
     if (asked !== turn.current) return undefined;
     setReading(false);
     if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
     const { value } = outcome;
-    if (value.kind === 'unknown') return 'This is not a receipt or a contract. Nothing was sent anywhere.';
+    if (value.kind === 'unknown') return openFrozen(bytes, asked);
     if (value.kind === 'payment_receipt') {
       setReceipt(bytes);
       window.location.hash = '#receipts';
@@ -156,7 +213,11 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
           </p>
         )}
         {at === 'receipts' ? (
-          <Receipts key={visit} {...given} file={receipt} />
+          <Receipts key={visit} {...given} file={receipt} hold={setReceipt} />
+        ) : at === 'proof' ? (
+          <ProofScreen opened={frozen} />
+        ) : at === 'portfolio' ? (
+          <PortfolioScreen key={visit} {...given} vault={vault} />
         ) : Screen ? (
           <Screen key={visit} {...given} live={live} />
         ) : (

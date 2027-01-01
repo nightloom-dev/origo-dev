@@ -1,0 +1,5 @@
+/* On a phone the claim of the site is a word among others, not a second drawn number. */
+@media (max-width: 699px) {
+  .claim .small { display: none; }
+  .claim .sr { position: static; clip-path: none; }
+}

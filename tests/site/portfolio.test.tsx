@@ -78,7 +78,9 @@ describe('the list', () => {
     const { checkAddress } = open(async () => fail('server_down'));
     await said('You watch no address yet.');
     await said('Add one below. It stays in this browser, and nobody learns about it.');
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Places' })).toBeNull();
+    // All there is to take is a vault file to bring back.
+    expect(within(screen.getByRole('table', { name: 'Bring it all back' })).getAllByRole('row')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Erase everything' })).toBeNull();
     expect(checkAddress).not.toHaveBeenCalled();
   });
@@ -282,6 +284,22 @@ describe('the sum', () => {
     await said('Your only place holds this much NOID.');
     expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull();
     expect(document.activeElement).toBe(button('All together'));
+  });
+
+  test('is not asked for again once the last address is removed after a failure', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    keep([A, 'Savings']);
+    let answer: Outcome<AddressResult> = holds(A, 5);
+    const { user, tip } = open(async () => answer);
+    await said('Your only place holds this much NOID.');
+    answer = fail('server_down');
+    vi.advanceTimersByTime(31_000);
+    await act(async () => tip(tipAt(101n)));
+    await screen.findByRole('button', { name: 'Ask again' });
+    await user.click(button('Savings'));
+    await user.click(button('Remove'));
+    await said('You watch no address yet.');
+    expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull();
   });
 
   test('follows new blocks, but not more often than every 30 seconds', async () => {

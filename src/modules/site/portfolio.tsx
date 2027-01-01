@@ -1,35 +1,30 @@
 // How much do I have? Every address the reader watches.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import type { Trust } from '../../contracts';
 import {
-  Action, CopyAction, Field, ProofAction, Sheet, formatAge, formatAmount, formatCount, formatDay, formatMany, formatNoid, formatTook, readInput,
+  Action, CopyAction, Field, ProofAction, Sheet, formatAge, formatAmount, formatCount, formatMany, formatNoid, formatTook, readInput,
   shortAddress, shortRoot, useNow, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
 } from '../../ui';
 import { sure, words } from '../../ui/depth';
 import { REASON_TEXT, STATUS_TEXT } from '../../ui/text';
-import { FAILURE_TEXT } from './failure';
+import { FAILURE_TEXT, FULL } from './failure';
 import { atOneBlock, createPlaces, isVerified, newest, type Answer, type Seen } from './places';
+import { MICRO, isStale, rooted, wholeNoid } from './seen';
+import { useTake } from './take';
 
 type Lists = ReturnType<ScreenProps['store']['lists']>;
 type Place = Lists['watch'][number];
 
 const ALL = 'all';
 const LONGEST_NOTE = 24;
-const MICRO = 1_000_000n;
 // This device cannot read the whole state yet, so there is no choice of a full check and the sentence says what is open.
 const FAST = { full: false, whole: 0, size: '' };
 const CHECKING = words(false, '', FAST);
 const CLEARED = 'That looks like a secret key. It is cleared.';
-const FULL = 'This browser has no room left. Nothing was changed.';
 
 const isSecret = (text: string) => readInput(text).kind === 'secret';
 const nameOf = ({ address, note }: Place) => note || shortAddress(address);
-/** The drawn number has no fraction. The exact amount stands among the facts. */
-const wholeNoid = (micro: bigint) => formatCount(micro / MICRO);
 const coinsOf = (answer?: Answer) => (answer?.ok && isVerified(answer) ? answer.value.coins.facts : null);
-/** The server is behind a block that is known here, or the last check failed: what was proven may be over. */
-const isStale = ({ lost, behind }: Seen) => lost !== null || behind > 0n;
 /** The server named no coins. Only the whole state could prove that there are none. */
 const isEmpty = (answer?: Answer) => answer?.ok === true && answer.value.coins.reason === 'no_coins_named';
 
@@ -38,13 +33,6 @@ function whyNot(answer: Answer): string {
   if (!answer.ok) return answer.code === 'server_down' ? 'The server does not answer.' : FAILURE_TEXT[answer.code];
   const { reason, status } = answer.value.coins;
   return reason ? REASON_TEXT[reason] : `${STATUS_TEXT[status]}.`;
-}
-
-function rooted(trust: Trust | null, height: bigint): string {
-  const block = `belongs to block ${formatCount(height)}`;
-  if (trust?.kind === 'history_step') return `${block}, checked from block 0`;
-  if (trust) return `${block}, checked from block ${formatCount(trust.height)}: a checkpoint signed by ${trust.publisher} on ${formatDay(trust.publishedAt, true)}`;
-  return block;
 }
 
 type Said = Pick<SheetProps, 'said' | 'saidInk' | 'found' | 'foundInk'>;
@@ -155,7 +143,8 @@ function aside(answer?: Answer): string {
   return answer.value.coins.status === 'rejected' ? 'Its proof is false.' : 'Not checked.';
 }
 
-export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
+/** `vault`: a vault file that was dropped on the page. It waits here for its password. */
+export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { vault?: Uint8Array }) {
   const lists = useSyncExternalStore(store.subscribe, store.lists);
   const { watch } = lists;
   const [places] = useState(() => createPlaces(engine));
@@ -190,6 +179,8 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
     return FULL;
   };
 
+  const take = useTake({ engine, tip, store, vault, places: watch.map((place) => ({ name: nameOf(place), address: place.address })) });
+
   const stale = isStale(seen);
   const row = (place: Place): SheetRow => {
     const { address } = place, answer = seen.answers.get(address), facts = coinsOf(answer);
@@ -223,7 +214,7 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
   };
   // It stays while the addresses are asked again, and the focus with it.
   const asked = watch.every(({ address }) => seen.answers.has(address));
-  const missing = asked && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
+  const missing = watch.length > 0 && asked && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
   const kept = [
     [watch.length, 'address', 'addresses'], [lists.contracts.length, 'contract', 'contracts'], [lists.receipts.length, 'receipt', 'receipts'],
   ] as const;
@@ -253,6 +244,7 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
             rows: watch.length > 0 ? [together, ...watch.map(row)] : undefined,
             after: <Add store={store} />,
           },
+          take,
           keeps !== '' && {
             before: (
               <div className="tools" style={{ marginTop: 40 }}>
