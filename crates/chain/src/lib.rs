@@ -1,8 +1,11 @@
 //! The chain of headers, the signed checkpoint and the coins of an address.
 
-use contracts::{BlockRef, Checkpoint, CoinsFacts, Reason, SlotProof, Verdict, VerifiedBlock};
+use contracts::{BlockRef, Checkpoint, Reason, Verdict, VerifiedBlock};
+
+mod slots;
 
 pub use noid_poseidon2b::primitives::Address;
+pub use slots::verify_slots;
 
 /// Size of one header in the raw header range.
 pub const HEADER_BYTES: usize = noid_chain::BLOCK_HEADER_WIRE_SIZE;
@@ -20,9 +23,4 @@ pub fn verify_header_chain(
     _headers: &[u8],
 ) -> (Verdict<BlockRef>, Vec<VerifiedBlock>) {
     (Verdict::unverified(Reason::NotImplemented), Vec::new())
-}
-
-/// Recomputes the state root from the slots and compares it with the verified block.
-pub fn verify_slots(_block: &VerifiedBlock, _owner: &Address, _proof: &SlotProof) -> Verdict<CoinsFacts> {
-    Verdict::unverified(Reason::NotImplemented)
 }
