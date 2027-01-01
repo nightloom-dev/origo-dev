@@ -23,10 +23,11 @@ Being built in this order; the names are fixed, so screens can be planned agains
 | `Sheet` | the sheet of a screen: said, found, number, facts, proof, groups of rows |
 | `Header`, `Search`, `Mark` | menu, search with its answers, logo |
 | `readInput` | tells an address, a file, a secret and unknown text apart |
-| `store` | watch list, contracts and receipts, only in this browser; one call deletes all |
+| `createStore` | the `store` of the shell: watch list, contracts and receipts, only in this browser; secrets are dropped; `keep` says when a browser is full or a file is over 128 KiB; one call deletes all |
 | `HIDDEN` | places without a real source: the menu, the search and the router skip them |
 | `ScreenProps` | what the shell gives to a screen: engine, newest block, route, store |
-| `useNow`, `formatNoid` | the current time for the age of a block, moving while the page is open; exact amounts |
+| `useNow` | the current time for the age of a block, moving while the page is open |
+| `format…`, `short…`, `estimateTime` | exact amounts and counts, sizes, times, durations, both ends of an address or a root |
 
 `VerdictCard` is the old plain markup. It goes away with the last screen that uses it.
 
