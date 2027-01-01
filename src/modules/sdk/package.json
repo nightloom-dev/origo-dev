@@ -1,0 +1,22 @@
+{
+  "name": "origo-sdk",
+  "version": "0.1.0",
+  "description": "Check Parano1d coins, receipts and contracts on your own device",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/modules/sdk/index.d.ts",
+      "default": "./dist/modules/sdk/index.js"
+    },
+    "./origo_core.wasm": "./dist/modules/sdk/origo_core.wasm"
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ]
+}
