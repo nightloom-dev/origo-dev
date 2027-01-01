@@ -14,7 +14,7 @@ export class RelayFailure extends Error {
   }
 }
 
-export const HEADER_BYTES = 212;
+const HEADER_BYTES = 212;
 const HEADERS_PER_REQUEST = 4096n;
 const RETRIES = 3;
 /** A server cannot make a person wait longer than this before one retry. */
