@@ -7,9 +7,10 @@ import {
 } from '../../ui';
 import { sure, words } from '../../ui/depth';
 import { REASON_TEXT, STATUS_TEXT } from '../../ui/text';
-import { FAILURE_TEXT } from './failure';
+import { FAILURE_TEXT, FULL } from './failure';
 import { atOneBlock, createPlaces, isVerified, newest, type Answer, type Seen } from './places';
 import { MICRO, isStale, rooted, wholeNoid } from './seen';
+import { useTake } from './take';
 
 type Lists = ReturnType<ScreenProps['store']['lists']>;
 type Place = Lists['watch'][number];
@@ -20,7 +21,6 @@ const LONGEST_NOTE = 24;
 const FAST = { full: false, whole: 0, size: '' };
 const CHECKING = words(false, '', FAST);
 const CLEARED = 'That looks like a secret key. It is cleared.';
-const FULL = 'This browser has no room left. Nothing was changed.';
 
 const isSecret = (text: string) => readInput(text).kind === 'secret';
 const nameOf = ({ address, note }: Place) => note || shortAddress(address);
@@ -143,7 +143,8 @@ function aside(answer?: Answer): string {
   return answer.value.coins.status === 'rejected' ? 'Its proof is false.' : 'Not checked.';
 }
 
-export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
+/** `vault`: a vault file that was dropped on the page. It waits here for its password. */
+export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { vault?: Uint8Array }) {
   const lists = useSyncExternalStore(store.subscribe, store.lists);
   const { watch } = lists;
   const [places] = useState(() => createPlaces(engine));
@@ -177,6 +178,8 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
     if (!note || store.keep({ watch: store.lists().watch.map((w) => (w.address === place.address ? { ...w, note } : w)) }) !== 'full') return setAsks(null);
     return FULL;
   };
+
+  const take = useTake({ engine, tip, store, vault, places: watch.map((place) => ({ name: nameOf(place), address: place.address })) });
 
   const stale = isStale(seen);
   const row = (place: Place): SheetRow => {
@@ -241,6 +244,7 @@ export function PortfolioScreen({ engine, tip, store }: ScreenProps) {
             rows: watch.length > 0 ? [together, ...watch.map(row)] : undefined,
             after: <Add store={store} />,
           },
+          take,
           keeps !== '' && {
             before: (
               <div className="tools" style={{ marginTop: 40 }}>

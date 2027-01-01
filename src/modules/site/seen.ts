@@ -74,12 +74,14 @@ export const seenAt = ({ block }: Seen, now: bigint, black: boolean): SheetFact 
 
 export const timeLine = ({ took }: Seen): SheetLine[] => (took === null ? [] : [{ name: 'Time', text: formatTook(took), ink: 'device' }]);
 
-export function rooted(trust: Trust | null, height: bigint): string {
-  const block = `belongs to block ${formatCount(height)}`;
-  if (trust?.kind === 'history_step') return `${block}, checked from block 0`;
-  if (trust) return `${block}, checked from block ${formatCount(trust.height)}: a checkpoint signed by ${trust.publisher} on ${formatDay(trust.publishedAt, true)}`;
-  return block;
-}
+/** Where the check of a block began, and whose word that is. */
+export const since = (trust: Trust) =>
+  trust.kind === 'history_step'
+    ? 'from block 0'
+    : `from block ${formatCount(trust.height)}: a checkpoint signed by ${trust.publisher} on ${formatDay(trust.publishedAt, true)}`;
+
+export const rooted = (trust: Trust | null, height: bigint) =>
+  `belongs to block ${formatCount(height)}${trust ? `, checked ${since(trust)}` : ''}`;
 
 const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** A small number as a word, for the beginning of a sentence. */
