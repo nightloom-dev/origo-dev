@@ -19,11 +19,14 @@ TLS for browsers is the job of the reverse proxy in front of the relay.
 ## Decision
 
 Option 2. `axum` with the features `http1`, `json`, `query` and `tokio` only; `tokio` with `rt-multi-thread`, `net`, `time`, `sync`,
-`macros` and `signal`; `hyper-util` with `client-legacy`, `http1` and `tokio`.
+`macros` and `signal`; `hyper-util` with `client-legacy`, `http1`, `server`,
+`service` and `tokio`.
 
 - Tests start the relay and a fake node on port 0 in the same process, so they need no extra test crate.
 - The limit of requests per address, the cache of headers and the queue for proofs are a few lines on the standard library and
   `tokio::sync`. No crate for them.
+- The server loop is ours, on `server` and `service` of `hyper-util`: `axum::serve` gives hyper no timer, so a connection that never
+  finished its headers stayed open for ever.
 - There is no logging crate. The relay prints its start, its stop and the failures of the node, never an address, a path or a body.
 - In Docker the relay shares the network namespace of the node, so the node keeps listening on `127.0.0.1` and needs no bearer key.
 

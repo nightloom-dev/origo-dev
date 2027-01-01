@@ -8,6 +8,7 @@
 - Network rules: unchanged files of Parano1d at a pinned commit in `vendor/`, outside the workspace.
 - Site: TypeScript strict, React 19, Vite; the checks run in a Web Worker. Two static pages: landing `/`, app `/app/`.
 - Relay: Rust, read-only, next to a Parano1d node that listens on `127.0.0.1` only.
+- Deployment: Docker Compose in `deploy/`. Caddy serves the site and the relay under one address; the site asks the relay there.
 
 ## Modules
 
@@ -30,6 +31,8 @@
 - `crates/contracts` and `src/contracts` hold the shared types. Modules reach each other only through them.
 - `crates/wasm` and `src/app` are the two places that join modules. Nobody depends on them.
 - `src/core` and `src/ui` are shared leaves: they depend only on the contracts.
+- The landing page runs without React, so it imports single files of `src/ui` that need none (`digits`, `cut`, `motion`,
+  `format`, `readInput`, `inks.css`) and never `src/ui/index.tsx`. React modules import the index.
 - `contracts/core.md`: checks, verdicts, the WebAssembly interface. `contracts/relay-http.md`: paths, errors, caching.
   `contracts/checkpoint.md`: the file and the signed bytes.
 - `VerifiedBlock` is the only source of a state root or a transaction root, and only `chain` and `history` create one.
@@ -39,17 +42,24 @@
 
 Coins of an address:
 
-1. engine: `GET /checkpoint.json` from the site, `GET /v1/tip`, `GET /v1/owners/{address}/slots`, `GET /v1/slot-proofs`.
-2. engine: `GET /v1/headers` from 35 blocks before the newest checkpoint entry up to the block of the proof.
+1. engine: `GET /v1/tip`, `GET /v1/owners/{address}/slots`, then `GET /v1/slot-proofs` in batches. Every proof must name the
+   block of that tip; if a new block arrived in between, the check starts over, up to 4 times.
+2. engine: `GET /checkpoint.json` from the site, then `GET /v1/headers` from 35 blocks before the newest checkpoint entry that
+   is not above the tip, up to the tip. Skipped when the chain of this tip is already in the module.
 3. chain: signature → hash links → network rules → verified blocks stay in the module.
 4. chain: leaves → Merkle root → compared with the verified block → only slots of this owner are summed.
 5. site: verdict, block, age, how the chain is trusted, what is not proven.
 
-Document: documents find the kind and check the form first (`well_formed`); the engine then fetches the headers from the
-nearest checkpoint entry to the claimed height and repeats the check with the verified block.
+The newest block (`checkTip`): the tip, then steps 2–3. The engine keeps that one chain and shares it with every address
+checked at the same tip.
 
-The newest block (`checkTip`): steps 1–3 without slots. The engine keeps that chain and uses it for the addresses checked
-at the same tip.
+A receipt: documents find the kind and check the form first (`well_formed`). A claimed height above the tip stops there and
+downloads nothing. Otherwise the engine fetches the headers between the claimed height and a checkpoint entry: the first one at
+or above that height, or the newest one if the server has none there. The range goes up to 18 blocks past the claimed height, to
+count confirmations. Then the check is repeated with the verified block.
+
+A contract or a voting file: decoded on the device without a server, then the coins of its address are checked as above. If
+the server fails, the rules are still shown and the coins are `null`.
 
 A failure of the network or the server is an `Outcome` with `ok: false`, never a verdict.
 
