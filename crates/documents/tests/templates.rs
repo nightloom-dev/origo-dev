@@ -116,6 +116,22 @@ fn a_program_is_still_named_after_calls_moved_its_counters() {
 }
 
 #[test]
+fn counters_that_no_call_can_leave_are_not_a_template() {
+    // The period of all three is 10, the budget of a window is 50.
+    let late = DEADLINE + 10;
+    for (opening, states) in [
+        (budget(None), vec![[51, 120], [50, late], [50, u64::MAX]]),
+        (recurring(), vec![[0, DEADLINE], [1, late]]),
+        (vesting(), vec![[0, DEADLINE], [7, late]]),
+    ] {
+        for state in states {
+            let forged = opening.successor(pack_state(state));
+            assert_eq!(named(&forged), (None, None), "{state:?}");
+        }
+    }
+}
+
+#[test]
 fn counters_on_a_contract_without_a_program_are_not_a_template() {
     for (_, _, opening) in templates() {
         if opening.program.iter().flatten().all(|field| field.0 == 0) {

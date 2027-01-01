@@ -36,7 +36,9 @@ contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`.
 
 `decode_contract` names a contract only when the network's constructor, given the parameters read from the opening, builds
 exactly that opening; otherwise `template` and `unlockHeight` are empty. The three templates with a program are compared with
-the counters the file has now. `unlockHeight` is the first block at which one key can take everything.
+the counters the file has now, and those must be ones that calls can leave: the next due height (or end of the window) is at
+most a period past the last block before the deadline, what is left of a window is at most the budget, and a schedule
+without a call yet is due before the deadline. `unlockHeight` is the first block at which one key can take everything.
 
 | Template | Who, when, how much | `unlockHeight` |
 | --- | --- | --- |
