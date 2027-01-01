@@ -1,10 +1,11 @@
 //! The coins of an address, their proofs, and the history step: the answers of the node in the shape of the contract.
 
-use axum::Json;
-use axum::extract::rejection::QueryRejection;
-use axum::extract::{Path, Query, State};
-use axum::http::header;
-use axum::response::{IntoResponse, Response};
+use axum::{
+    Json,
+    extract::{Path, Query, State, rejection::QueryRejection},
+    http::header,
+    response::{IntoResponse, Response},
+};
 use contracts::{Hash32, SlotProof, SlotRecord};
 use noid_poseidon2b::primitives::Address;
 use serde::{Deserialize, Serialize};
