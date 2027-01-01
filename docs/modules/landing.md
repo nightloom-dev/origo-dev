@@ -11,9 +11,13 @@ The page for visitors at `/`: the scenes, the plain sheet below them and the fie
 
 ## Public API
 
-`startLanding(document)`, called by `src/app/landing.ts`. The markup is the static `index.html`.
+`startLanding(document)`, called by `src/app/landing.ts`. It starts the page and returns a function that stops it: no
+listener, frame or timer is left. The markup is the static `index.html`.
 
-Until the film is here, `startLanding` shows the first scene only and lets the sheet follow right under it.
+Until the scroll drives the film, `startLanding` runs the first scene only and lets the sheet follow right under it.
+
+`lie.ts` is that scene: its digits, hands, typing and opening. `lens.ts` gives the digit under the hand more room, `time.ts`
+holds the frames, `film.ts` prints. The true number of the example is read from `.truth` in the markup.
 
 `landing.css` is the page, `plain.css` is loaded only without scripts. `index.html` links both.
 

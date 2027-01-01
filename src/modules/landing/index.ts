@@ -1,10 +1,18 @@
-/** Starts the page. Only the first scene stands until the film is here: the sheet follows right under it. */
-export function startLanding(page: Document): void {
+import { startLie } from './lie';
+import { Frames } from './time';
+
+/**
+ * Starts the page and returns what stops it. Only the first scene is here until the scroll can call the others:
+ * the sheet follows right under it.
+ */
+export function startLanding(page: Document): () => void {
   page.documentElement.dataset.landing = 'on';
-  const stage = page.querySelector<HTMLElement>('.stage');
-  const main = stage?.parentElement;
-  if (!stage || !main) return;
+  const stage = page.querySelector<HTMLElement>('.stage')!, frames = new Frames(), life = new AbortController();
   for (const scene of stage.querySelectorAll('section:not(.hero)')) scene.classList.add('dry');
-  main.style.height = 'auto';
-  stage.classList.add('on');
+  stage.parentElement!.style.height = 'auto';
+  startLie(page, { animate: step => frames.animate(step) }, life.signal);
+  return () => {
+    life.abort();
+    frames.stop();
+  };
 }
