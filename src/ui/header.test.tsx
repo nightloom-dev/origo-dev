@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createRef } from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { HIDDEN, Header, Mark, type SearchHandle } from '.';
@@ -69,6 +69,22 @@ describe('a secret', () => {
     await user.keyboard('{Enter}');
     expect(field().value).toBe('');
     isNowhere(open, calls, secret);
+  });
+
+  test('a phrase, a word on each line, is erased when it is dropped on the field', () => {
+    const calls = outside();
+    const { open } = show();
+    const drop = (text: string) => {
+      const event = createEvent.drop(field(), { dataTransfer: { getData: () => text } });
+      fireEvent(field(), event);
+      return event;
+    };
+    expect(drop('hello').defaultPrevented).toBe(false); // the browser writes it into the field
+    expect(screen.queryByText(CLEARED)).toBeNull();
+    expect(drop(PHRASE.join('\n')).defaultPrevented).toBe(true);
+    expect(field().value).toBe('');
+    screen.getByText(CLEARED);
+    isNowhere(open, calls, PHRASE.join(''));
   });
 
   test('a key is erased with its last digit when it is typed', async () => {
@@ -148,6 +164,55 @@ describe('what the field recognizes', () => {
     expect(window.location.hash).toBe('');
     expect(field().value).toBe('');
   });
+
+  describe('while a receipt opens, and its screen comes before the answer', () => {
+    const paste = async () => {
+      let answer: (why?: string) => void = () => {};
+      show(vi.fn(() => new Promise<string | undefined>((done) => (answer = done))));
+      const user = userEvent.setup();
+      await user.click(field());
+      await user.paste('ab'.repeat(699));
+      await user.keyboard('{Enter}');
+      act(() => void window.dispatchEvent(new Event('hashchange')));
+      expect(isOpen()).toBe(false);
+      return { user, end: (why?: string) => act(async () => answer(why)) };
+    };
+
+    test('the field is emptied and lets the focus go', async () => {
+      const { end } = await paste();
+      await end();
+      expect(field().value).toBe('');
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    test('what the reader writes in the meantime stays', async () => {
+      const { user, end } = await paste();
+      await user.clear(field());
+      await user.keyboard('hello');
+      await end();
+      expect(field().value).toBe('hello');
+      expect(document.activeElement).toBe(field());
+      expect(isOpen()).toBe(true);
+    });
+
+    test('a late refusal does not open the answers again', async () => {
+      const { end } = await paste();
+      await end('Too late.');
+      expect(isOpen()).toBe(false);
+      expect(screen.queryByText('Too late.')).toBeNull();
+    });
+  });
+
+  test('the page moves to each new answer that has no room', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ bottom: 2000 } as DOMRect);
+    const { search } = show();
+    for (const [i, text] of ['', 'hello', ADDRESS].entries()) {
+      act(() => search.current?.ask(text));
+      act(() => vi.advanceTimersByTime(250));
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(i + 1);
+    }
+  });
 });
 
 describe('a file', () => {
@@ -213,6 +278,17 @@ describe('keys', () => {
     await user.keyboard('{Escape}');
     expect(isOpen()).toBe(false);
     expect(document.activeElement).toBe(proof());
+  });
+
+  test('Escape goes back to the last place the reader came from', async () => {
+    show();
+    const user = userEvent.setup();
+    proof().focus();
+    await user.keyboard('/');
+    const link = screen.getByRole('link', { name: 'Receipts' });
+    act(() => link.focus());
+    await user.keyboard('/{ArrowDown}{ArrowUp}{Escape}');
+    expect(document.activeElement).toBe(link);
   });
 
   test('without a place to go back to, the field only lets the focus go', async () => {

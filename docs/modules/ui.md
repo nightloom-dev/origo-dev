@@ -7,7 +7,7 @@
 
 ## Purpose
 
-The foundation of every screen and of the landing page, written once.
+The base of every screen and the landing page.
 
 ## Public API
 
@@ -24,7 +24,7 @@ React modules import `src/ui`. The landing page has no React and imports plain f
 | `Words`, `Action`, `CopyAction`, `Choice`, `Field`, `Track` | sentences and controls |
 | `Sheet`, `ProofAction` | the sheet of a screen and what opens its proof |
 | `Header`, `Mark` | menu with the search and its answers inside; logo |
-| `readInput` | tells an address, a file, a secret and unknown text apart |
+| `readInput` | tells address, file, secret and unknown text apart |
 | `createStore` | watch list, contracts, receipts, only in this browser; drops secrets; `keep` says when the browser is full or a file is over 128 KiB; one call deletes all |
 | `HIDDEN` | places without a real source: the menu, search and router skip them |
 | `ScreenProps` | what the shell gives to a screen: engine, newest block, route, store |
@@ -37,7 +37,7 @@ React modules import `src/ui`. The landing page has no React and imports plain f
 
 - `digit`, `inked`, `moved`, `ring`, `one`: SVG paths for a cell. `cut`, `stems`, `shares`: cells and strokes of a number.
 - `unclosed` is the one that closes into a zero. It answers with `path` and with `edge`, `bend`, `cut`, which made its edges:
-  the landing page makes the middle line of the stroke with them, as in `digits.test.ts`.
+  the landing page draws the middle of the stroke with them, as in `digits.test.ts`.
 - `sure`, `share`, `words`: what a balance says about itself. The screen gives the choice, the share of the state that is
   read and its size. `DEPTH` holds the labels of the choice.
 - `drawn.json`: the answers of the original drawing. It changes only with the design.
@@ -62,13 +62,14 @@ the inside; the same node stays until the number leaves the page.
 
 ### Sentences and controls
 
-- `Words` gets the sentences and their inks. A line that has no room breaks elsewhere.
-- `Action` is a link with `href`, else a button. `run` throws `{ said: 'why' }` when it fails, and the button says it.
-- `Choice` is controlled by `value`. An arrow picks the next word.
-- `Field` gives `ref` and every other prop to its input. The screen writes the error beside it.
-- `Track` takes `open` and gives the focus back when it closes. Keep passing its children while it is closed, or they
-  vanish too early. Escape belongs to whoever opened it; `Sheet` does it for its proof. With `back={false}` the focus is
-  left to whoever closes it.
+- `Words` gets the sentences and their inks. A line without room breaks elsewhere.
+- `Action` is a link with `href`, else a button. `run` throws `{ said: 'why' }` on failure, and the button says it.
+- `Choice` is controlled by `value`. Arrows pick the next word.
+- `Field` gives `ref` and every other prop to its input. The screen writes errors beside it.
+- `Track` takes `open` and gives the focus back on closing. Pass its children while closed too, or they
+  vanish early. Escape belongs to its opener; `Sheet` does it for its proof. With `back={false}` the focus is
+  left to whoever closes it. New content in an open track needs a new `what`: the page
+  moves to it, and the focus goes back to its opener.
 
 ### Header and search
 
@@ -77,10 +78,10 @@ the inside; the same node stays until the number leaves the page.
 - `said` and `proven` are heights. The letters of `Mark` join when `proven` comes, so pass `null` while the first check is on the
   screen.
 - An address goes to `#address-…` by itself. Files and receipts pasted as text go to `open(bytes)`, never into the address of the
-  page. It opens the screen, or answers with a sentence why the page cannot use the file.
-- A secret is erased before React draws the field again, and is handed to nobody.
+  page. It opens the screen, or answers why the page cannot use the file.
+- A secret is erased before React draws the field again, and goes to nobody.
 - The `search` ref has `ask(text)` for a text from the page address, and `read(file)` for a file dropped on the page.
-- `/`, Escape and the arrows are handled here.
+- `/`, Escape and arrows are handled here.
 
 ### Sheet
 
@@ -95,9 +96,9 @@ and moves the number, rows, proof and focus itself.
 - `facts`, at most five: `{ name, text, ink }`. The ink has no default. A control as `text` takes none.
   `text: null` is a fact that is not checked, such as `coins: null`: the sheet writes "Not checked" in grey. Never write `0`
   for it, nor `''`, which waits for an answer. `widths`: shares of the width when facts belong to parts of the number. `captions`:
-  something else in their place.
+  something else there.
 - `proof`: `{ sent, checked, after }`, lines like facts. Without it the number does not open. Put `<ProofAction />` into the tools.
-- `extra`: a form or a card that is open while it is there. `own`: readable without a network.
+- `extra`: a form or a card, open while it is there; two of one kind need a `key` each. `own`: readable without a network.
 - `tall` (.28): share of the window. `poster` (0…1): the number stands on the lower edge of the first screen.
 - `groups`: `{ before, name, head, rows, after }`. `before` is a `<div className="tools">` with an `h2` and actions. Write `false`
   for a group that is not there, and the others keep their state. A head `[head, word]` puts the word before the cell on a phone.
@@ -112,8 +113,8 @@ src/contracts.
 
 ## Notes for the worker
 
-- The source is `docs/spec/sources/design/app/`, the rules are in `rules/` next to it. Carry drawing, number and motion
-  over nearly word for word.
-- No requests, no checks. The word "verified" and the black ink are only for the status `verified`.
+- The source is `docs/spec/sources/design/app/`, the rules in `rules/` beside it. Carry drawing, number and motion
+  over nearly verbatim.
+- No requests, no checks. "Verified" and black are only for the status `verified`.
 - Every sentence about the whole chain depends on `trust.kind`.
-- With reduced motion the last frame is shown at once.
+- Reduced motion shows the last frame at once.

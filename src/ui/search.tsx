@@ -1,7 +1,7 @@
 // One field for everything the reader may hold in hand: an address, a receipt, a contract, a file.
 // It opens in the page and pushes the rest down.
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode, Ref, SyntheticEvent } from 'react';
 import { Action, Field, Track } from './controls';
 import { readInput } from './readInput';
 
@@ -59,8 +59,10 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
   const finder = useRef<HTMLDivElement>(null);
   // Where the reader was before the field.
   const origin = useRef<EventTarget>(null);
-  // An answer about a file that comes after the reader has gone on is not shown.
+  // How often something was asked, and how often the answers were closed. An answer about a file that comes after either is
+  // not shown.
   const turn = useRef(0);
+  const closed = useRef(0);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   // It stays while the track closes.
@@ -72,7 +74,7 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
     setOpen(true);
   };
   const close = () => {
-    turn.current++;
+    closed.current++;
     setOpen(false);
   };
   const ask = (next: string) => {
@@ -88,6 +90,7 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
 
   const give = async (load: () => Promise<Uint8Array>) => {
     const asked = ++turn.current;
+    const before = closed.current;
     let no: Answer | undefined;
     try {
       const file = await load();
@@ -98,8 +101,16 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
       no = { kind: 'not', why: 'That did not work.' };
     }
     if (asked !== turn.current) return;
-    if (no) show(no);
-    else leave();
+    // The new screen closes the answers by itself, often before `openFile` is done. The field is emptied all the same.
+    if (!no) leave();
+    else if (before === closed.current) show(no);
+  };
+  // A field of one line joins the lines of a phrase into one word, so what is pasted or dropped is looked at before that.
+  const guard = (e: SyntheticEvent, from: DataTransfer) => {
+    if (recognize(from.getData('text')).kind !== 'secret') return;
+    e.preventDefault();
+    setText('');
+    show(SECRET);
   };
   const read = async (file: File) => {
     if (file.size > MAX_FILE) show({ kind: 'not', why: 'This file is too big for a receipt or a contract. Nothing was sent anywhere.' });
@@ -180,15 +191,12 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
             aria-controls="finder"
             value={text}
             onChange={(e) => ask(e.target.value)}
-            onPaste={(e) => {
-              // A field of one line joins the lines of a phrase into one word, so it is looked at before that.
-              if (recognize(e.clipboardData.getData('text')).kind !== 'secret') return;
-              e.preventDefault();
-              setText('');
-              show(SECRET);
-            }}
+            onPaste={(e) => guard(e, e.clipboardData)}
+            onDrop={(e) => guard(e, e.dataTransfer)}
             onFocus={(e) => {
-              if (!open) origin.current = e.relatedTarget;
+              // Coming back from the list is not coming from elsewhere.
+              const from = e.relatedTarget;
+              if (!open || (from && !finder.current?.contains(from))) origin.current = from;
               ask(text);
             }}
           />
@@ -208,7 +216,7 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
         }}
       />
       <div ref={finder}>
-        <Track open={open} id="finder" back={false}>
+        <Track open={open} id="finder" back={false} what={answer}>
           <Found answer={answer} go={go} pick={() => picker.current?.click()} />
         </Track>
       </div>

@@ -145,12 +145,14 @@ type TrackProps = {
   id?: string;
   /** `false`: whoever closes it says where the focus goes. */
   back?: boolean;
+  /** What stands in it. Another one in an open track counts as another opening: for the place on the page and for the focus. */
+  what?: unknown;
   /** Pass it while the track is closed too: it stays in sight until the track has closed. Each opening starts it anew. */
   children: ReactNode;
 };
 
 /** A track opens between two others, and what stands below gives way. When it closes, the focus goes back to what opened it. */
-export function Track({ open, name, id, back: returns = true, children }: TrackProps) {
+export function Track({ open, name, id, back: returns = true, what, children }: TrackProps) {
   const place = useRef<HTMLDivElement>(null);
   const opener = useRef<Element>(null);
   const [was, setWas] = useState(false);
@@ -162,8 +164,11 @@ export function Track({ open, name, id, back: returns = true, children }: TrackP
 
   // Before the layout effects: by then a field inside may have taken the focus.
   useInsertionEffect(() => {
-    if (open) opener.current = document.activeElement;
-  }, [open]);
+    const active = document.activeElement;
+    // What was replaced may have held the focus. Then the track was not opened from elsewhere.
+    const within = active === document.body || place.current?.contains(active);
+    if (open && !(opener.current && within)) opener.current = active;
+  }, [open, what]);
 
   useLayoutEffect(() => {
     const el = place.current;
@@ -179,7 +184,7 @@ export function Track({ open, name, id, back: returns = true, children }: TrackP
     // The reader may have gone elsewhere, then the focus is not taken from there.
     const lost = document.activeElement === document.body || el.contains(document.activeElement);
     if (returns && lost && back instanceof HTMLElement) back.focus();
-  }, [open, returns]);
+  }, [open, returns, what]);
 
   return (
     <div ref={place} id={id} className={['track', name, open && 'open'].filter(Boolean).join(' ')} inert={!open}>

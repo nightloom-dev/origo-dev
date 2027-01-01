@@ -3,7 +3,7 @@
 // The number answers the question of the screen. The table says what it is made of, and every row of it is a number too:
 // choose a row, and it takes the big place, while the old one goes back to its row. Nothing opens on top of anything.
 // The number itself opens as well: its two plates come apart, and under each stands what it was made from.
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Action, Track } from './controls';
 import { clamp, mix } from './motion';
@@ -104,7 +104,7 @@ export type SheetProps = {
   captions?: ReactNode;
   /** What both plates are made from. Without it the number does not open. */
   proof?: SheetProof;
-  /** A form or a card under the proof. The track is open while there is something in it. */
+  /** A form or a card under the proof. The track is open while there is something in it. Two of one kind need a `key` each. */
   extra?: ReactNode;
   /** A group that is not there may be false: the others keep their place and what is typed in them. */
   groups?: (SheetGroup | false | null | undefined)[];
@@ -158,7 +158,7 @@ export function Sheet(props: SheetProps) {
         {narrow && <Say className="note" text={note} ink={noteInk} />}
         {captions ? <div className="captions">{captions}</div> : <Facts facts={facts} widths={widths} />}
         <Track open={open} name="proof">{shownProof && <Sides {...shownProof} />}</Track>
-        <Track open={Boolean(extra)} name="extra">{shownExtra}</Track>
+        <Track open={Boolean(extra)} name="extra" what={isValidElement(shownExtra) ? shownExtra.key ?? shownExtra.type : undefined}>{shownExtra}</Track>
         <div className="body">
           {groups.map((g, i) => g && (
             <Fragment key={i}>
