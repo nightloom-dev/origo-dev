@@ -2,7 +2,15 @@
 
 Check Parano1d coins, receipts and contracts on your own device, without trusting a server.
 
-> Work in progress: started on January 1, 2027. Today the page starts the verifier in the browser; the checks follow.
+> Work in progress: started on January 1, 2027.
+>
+> **Works now:** the verifier has the checks of block headers, coins, payment receipts, contract files and contract receipts,
+> and it finds the contract in a voting recovery file. The page runs it in the browser, and the read-only relay and the
+> JavaScript package (not on npm yet) are in this repository.
+>
+> **Not yet:** nothing on the site can come out as verified. The chain is checked from a signed checkpoint, and both the
+> publisher's key in the verifier and the signed file are still missing. Until they are here, the page can say
+> that a contract file is well formed or that a receipt is forged, but it cannot confirm a coin or a payment.
 
 ## Why
 
