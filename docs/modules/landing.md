@@ -25,7 +25,7 @@ holds the frames, `film.ts` prints. The true number of the example is read from 
 
 ## Depends on
 
-src/contracts, src/ui.
+src/ui, by single files: `digits`, `cut`, `motion`, `format`, `readInput`, `inks.css`. Never `src/ui/index.tsx`: it brings React.
 
 ## Notes for the worker
 

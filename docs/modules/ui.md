@@ -1,7 +1,7 @@
 # Module ui
 
 - Owner: naezo (see OWNERS)
-- Paths: `src/ui/`
+- Paths: `src/ui/`; the tests are next to the code, the one of the styles is in `tests/ui/`
 - Contracts: types in `src/contracts`
 - Related ADRs: ADR-0006, ADR-0009
 
@@ -10,6 +10,9 @@
 The foundation of every screen and of the landing page. It is written once, here.
 
 ## Public API
+
+React modules import `src/ui`. The landing page has no React and imports the plain files directly, so `digits`, `cut`,
+`motion`, `format` and `readInput` must not import React.
 
 Being built in this order; the names are fixed, so screens can be planned against them.
 

@@ -16,10 +16,10 @@ Turns untrusted headers into verified blocks and untrusted slots into the coins 
 
 ## Depends on
 
-contracts; vendored `noid_chain`, `noid_poseidon2b`; `ed25519-dalek` for the checkpoint.
+contracts; vendored `noid_chain`, `noid_poseidon2b`; `ed25519-dalek` and `hex` for the checkpoint.
 
 ## Notes for the worker
 
-- Use `validate_header_timeless` with its real context: 11 timestamps, the 18 active counts of `finalized_expansion_window`, the ASERT anchor of `asert_anchor_height(parent height)`.
+- Use `validate_header_timeless_prehashed_parent` with its real context: 11 timestamps, the 18 active counts of `finalized_expansion_window`, the ASERT anchor of `asert_anchor_height(parent height)`.
 - Coins: `SlotValue::with_owner_fields`, `exact_state_hash::slot_leaf_hash`, `sparse_merkle::reconstruct_root`.
 - Synthetic chains for tests: `search_pow` on headers with an easy target; say in the file name that the data is synthetic.
