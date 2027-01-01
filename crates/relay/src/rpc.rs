@@ -1,5 +1,7 @@
 //! `POST /rpc`: the few reading methods of the node, and nothing else.
 
+use std::time::Duration;
+
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
 use axum::http::header;
@@ -34,9 +36,13 @@ struct Call {
     params: Value,
 }
 
-pub async fn handle(State(node): State<Node>, body: Body) -> Result<Response, ApiError> {
-    let body = to_bytes(body, MAX_BODY)
+pub async fn handle(
+    State((node, body_wait)): State<(Node, Duration)>,
+    body: Body,
+) -> Result<Response, ApiError> {
+    let body = tokio::time::timeout(body_wait, to_bytes(body, MAX_BODY))
         .await
+        .map_err(|_| ApiError::BadRequest)?
         .map_err(|_| ApiError::TooLarge)?;
     let call = allowed_call(&body).ok_or(ApiError::MethodNotAllowed)?;
     let request = serde_json::to_vec(&call).map_err(|_| ApiError::MethodNotAllowed)?;

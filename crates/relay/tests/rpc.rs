@@ -1,6 +1,9 @@
 //! The relay and a fake node on port 0, in one process.
 
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, Bytes, to_bytes};
@@ -11,6 +14,9 @@ use relay::{Node, router};
 use tokio::net::TcpListener;
 
 const ANSWER: &str = r#"{"jsonrpc":"2.0","id":1,"result":9007199254740993}"#;
+
+/// Long enough for every request that does arrive.
+const WAIT: Duration = Duration::from_secs(30);
 
 type Seen = Arc<Mutex<Vec<(HeaderMap, String)>>>;
 
@@ -33,7 +39,7 @@ async fn start() -> (String, Seen) {
     )
     .await;
     (
-        serve(router(Node::new(node.parse::<Uri>().unwrap()))).await,
+        serve(router(Node::new(node.parse::<Uri>().unwrap()), WAIT)).await,
         seen,
     )
 }
@@ -123,10 +129,8 @@ async fn a_dead_node_is_a_bad_gateway() {
         .unwrap()
         .local_addr()
         .unwrap();
-    let relay = serve(router(Node::new(
-        format!("http://{address}").parse().unwrap(),
-    )))
-    .await;
+    let node = Node::new(format!("http://{address}").parse().unwrap());
+    let relay = serve(router(node, WAIT)).await;
     let (status, _, answer) = send(
         Method::POST,
         &format!("{relay}/rpc"),
@@ -149,4 +153,62 @@ async fn preflight_and_unknown_paths() {
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
         assert_eq!(headers["access-control-allow-origin"], "*");
     }
+}
+
+/// Sends the head of a `POST /rpc` and one byte of its body, then falls silent. Returns once the relay waits for the
+/// rest: that is when it answers `100 Continue`.
+async fn stall(address: String) -> TcpStream {
+    tokio::task::spawn_blocking(move || {
+        let mut stream = TcpStream::connect(address).unwrap();
+        stream.set_read_timeout(Some(WAIT)).unwrap();
+        stream
+            .write_all(b"POST /rpc HTTP/1.1\r\nhost: relay\r\ncontent-length: 100\r\nexpect: 100-continue\r\n\r\n")
+            .unwrap();
+        let mut interim = [0; "HTTP/1.1 100 Continue\r\n\r\n".len()];
+        stream.read_exact(&mut interim).unwrap();
+        assert!(interim.starts_with(b"HTTP/1.1 100"));
+        stream.write_all(b"{").unwrap();
+        stream
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_body_that_never_arrives_is_refused_and_the_connection_closed() {
+    let node = Node::new("http://127.0.0.1:9".parse().unwrap());
+    let relay = serve(router(node, Duration::from_millis(100))).await;
+    let mut stream = stall(relay.trim_start_matches("http://").into()).await;
+    let answer = tokio::task::spawn_blocking(move || {
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer
+    })
+    .await
+    .unwrap();
+    assert!(answer.starts_with("HTTP/1.1 400"), "{answer}");
+    assert!(answer.contains(r#""code":"bad_request""#), "{answer}");
+}
+
+#[tokio::test]
+async fn a_silent_client_does_not_hold_up_the_stop() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let node = Node::new("http://127.0.0.1:9".parse().unwrap());
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(relay::serve(
+        listener,
+        router(node, WAIT),
+        async move {
+            stopped.await.unwrap();
+        },
+        Duration::from_millis(100),
+    ));
+    let _open = stall(address).await;
+    stop.send(()).unwrap();
+    tokio::time::timeout(Duration::from_secs(5), server)
+        .await
+        .expect("the relay is still running")
+        .unwrap()
+        .unwrap();
 }

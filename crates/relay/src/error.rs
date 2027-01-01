@@ -6,6 +6,7 @@ use axum::response::{IntoResponse, Response};
 
 #[derive(Debug, Clone, Copy)]
 pub enum ApiError {
+    BadRequest,
     MethodNotAllowed,
     NotFound,
     TooLarge,
@@ -15,6 +16,11 @@ pub enum ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, code, message) = match self {
+            Self::BadRequest => (
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "the request cannot be read",
+            ),
             Self::MethodNotAllowed => (
                 StatusCode::FORBIDDEN,
                 "method_not_allowed",
