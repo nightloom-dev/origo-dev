@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { DocumentScreen } from '../modules/docscreens';
 import { startEngine } from '../modules/engine';
 import { Site } from '../modules/site';
+import '../ui/styles.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
