@@ -7,6 +7,8 @@ use relay::{Config, Limits, Node};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
+/// Also how long an idle connection is kept open.
+const HEAD_TIMEOUT: Duration = Duration::from_secs(30);
 // Below the 10 seconds a container gets to stop by default.
 const STOP_GRACE: Duration = Duration::from_secs(5);
 
@@ -34,7 +36,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let stop = async move {
         terminate.recv().await;
     };
-    relay::serve(listener, app, stop, STOP_GRACE).await?;
+    relay::serve(listener, app, stop, HEAD_TIMEOUT, STOP_GRACE).await;
     eprintln!("relay: stopped");
     Ok(())
 }

@@ -189,6 +189,7 @@ async fn a_silent_client_does_not_hold_up_the_stop() {
         async move {
             stopped.await.unwrap();
         },
+        Duration::from_secs(600),
         Duration::from_millis(100),
     ));
     let _open = stall(address).await;
@@ -196,6 +197,36 @@ async fn a_silent_client_does_not_hold_up_the_stop() {
     tokio::time::timeout(Duration::from_secs(5), server)
         .await
         .expect("the relay is still running")
-        .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_client_that_does_not_finish_its_headers_is_cut_off() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let node = Node::new("http://127.0.0.1:9".parse().unwrap());
+    tokio::spawn(relay::serve(
+        listener,
+        router(node, Limits::default()),
+        std::future::pending(),
+        Duration::from_millis(100),
+        Duration::ZERO,
+    ));
+    // Nothing at all, half of the first request, and silence after an answered one.
+    for sent in [
+        "",
+        "GET /v1/tip HTTP/1.1\r\nHost: relay\r\n",
+        "GET /nothing HTTP/1.1\r\nHost: relay\r\n\r\n",
+    ] {
+        let closed = tokio::task::spawn_blocking(move || {
+            let mut client = TcpStream::connect(address).unwrap();
+            client.set_read_timeout(Some(WAIT)).unwrap();
+            client.write_all(sent.as_bytes()).unwrap();
+            // Reads to the end only if the relay closes the connection.
+            client.read_to_end(&mut Vec::new())
+        })
+        .await
+        .unwrap();
+        assert!(closed.is_ok(), "still open after {sent:?}: {closed:?}");
+    }
 }

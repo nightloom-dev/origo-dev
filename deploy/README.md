@@ -62,6 +62,10 @@ curl -i -H 'Content-Type: application/json' \
 ```
 
 A site served over `https` can call only an `https` relay: put a reverse proxy with a certificate in front of port 8787.
+Behind a proxy every request comes from the address of the proxy, so all visitors would share one limit of 600 requests a
+minute. Make the proxy set `X-Forwarded-For`, close port 8787 to everyone else, and start with
+`RELAY_TRUST_PROXY=1 docker compose up -d`, or put `RELAY_TRUST_PROXY=1` into `deploy/.env`.
+Without a proxy leave it off: a client could name any address.
 
 ## Update and stop
 
