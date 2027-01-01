@@ -206,6 +206,56 @@ describe('after a checked block', () => {
   });
 });
 
+describe('the card for X', () => {
+  const make = () => screen.queryByRole('button', { name: 'Make a card for X' });
+  const card = () => screen.queryByRole('img', { name: /Parano1d is verified/ })?.getAttribute('aria-label')?.replaceAll('\u00a0', ' ');
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  });
+
+  test('is offered only when the block is verified', async () => {
+    const { end } = open();
+    expect(make()).toBeNull();
+    await end(tip(5010n));
+    expect(make()).not.toBeNull();
+    expect(card()).toBeUndefined();
+  });
+
+  test.each([
+    ['not confirmed', tip(5010n, { status: 'unverified' })],
+    ['well formed', tip(5010n, { status: 'well_formed' })],
+    ['forged', tip(5010n, { status: 'rejected' })],
+    ['not answered', fail('server_down')],
+  ])('is not offered when the block is %s, nor when that follows a verified one', async (_, outcome) => {
+    const first = open();
+    await first.end(outcome);
+    expect(make()).toBeNull();
+    cleanup();
+    const second = open();
+    await second.end(tip(5010n));
+    await pass(30_000);
+    await second.end(outcome);
+    expect(make()).toBeNull();
+  });
+
+  test('names the checkpoint, stays as it was made when a new block comes, and is put away', async () => {
+    const { end } = open();
+    await end(tip(5010n));
+    fireEvent.click(make() as HTMLElement);
+    expect(card()).toContain('from block 5 000 to block 5 010');
+    expect(card()).toContain('Checkpoint 5 000, signed by somebody');
+    expect(card()).not.toMatch(ONLY_FROM_ZERO);
+    await pass(30_000);
+    await end(tip(5011n));
+    await pass(580);
+    expect(card()).toContain('to block 5 010');
+    fireEvent.click(make() as HTMLElement);
+    expect(card()).toContain('to block 5 011');
+    fireEvent.click(screen.getByRole('button', { name: 'Put it away' }));
+    expect(document.querySelector('.extra')?.classList.contains('open')).toBe(false);
+  });
+});
+
 describe('the plate', () => {
   const edge = () => parseFloat(/([\d.]+)px\)$/.exec(plate()?.style.clipPath ?? '')?.[1] ?? 'NaN');
   beforeEach(() => {

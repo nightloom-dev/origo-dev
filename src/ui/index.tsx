@@ -6,6 +6,7 @@ import { inkOf } from './ink';
 import { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
 export { base64 } from './base64';
+export { cardOf, type CardWords } from './card';
 export { shares } from './cut';
 export { Action, Choice, CopyAction, Field, Track } from './controls';
 export { share, words } from './depth';
@@ -21,6 +22,7 @@ export { certificate } from './paper';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
 export type { SearchHandle } from './search';
+export { ShareCard } from './shareCard';
 export { ProofAction, Sheet, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow } from './sheet';
 export { createStore } from './store';
 export { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT } from './text';

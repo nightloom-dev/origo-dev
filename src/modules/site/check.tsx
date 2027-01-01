@@ -1,9 +1,9 @@
 // Is this the real chain, and is this its last block? The first screen answers before anybody asks.
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TIP_STAGES, type FailureCode, type TipResult, type TipStage, type Trust } from '../../contracts';
 import {
-  CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, ProofAction, REASON_TEXT, Sheet, formatAge, formatCount, formatDay, formatMany,
-  formatSize, formatTook, shortRoot, useNow, type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps,
+  Action, CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, ProofAction, REASON_TEXT, ShareCard, Sheet, cardOf, formatAge,
+  formatCount, formatDay, formatMany, formatSize, formatTook, shortRoot, useNow, type CardWords, type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps,
 } from '../../ui';
 import { calm } from '../../ui/motion';
 import type { Live } from './chain';
@@ -11,10 +11,11 @@ import { FAILURE_TEXT } from './failure';
 import { crossPage, type Plate } from './plate';
 
 /** Only what this site can really do with no address. */
-const STARTS: SheetGroup = {
+const startsWith = (card: ReactNode): SheetGroup => ({
   before: (
     <div className="tools">
       <h2>No address at hand? Start with one of these.</h2>
+      {card}
       <ProofAction />
     </div>
   ),
@@ -23,7 +24,7 @@ const STARTS: SheetGroup = {
     { id: 'receipt', href: '#receipts', name: 'A receipt', cells: [{ text: 'Open its file. Your device reads it, and the file is sent nowhere.', ink: 'grey', span: 3 }] },
     { id: 'contract', href: '#contract', name: 'A contract', cells: [{ text: 'Open its file, and your device compares the rules with the address.', ink: 'grey', span: 3 }] },
   ],
-};
+});
 
 /** The newest block, checked from the moment the page opens. */
 export function CheckScreen({ engine, live }: ScreenProps & { live: Live }) {
@@ -57,7 +58,20 @@ export function CheckScreen({ engine, live }: ScreenProps & { live: Live }) {
     if (!live.online) plate.current?.away();
   }, [live.online]);
 
-  return <Sheet tall={.33} poster={poster} {...view(live, covering, now, size)} groups={[STARTS]} />;
+  // The words are taken at the press: the next block does not change a picture that is already made.
+  const [card, setCard] = useState<CardWords | null>(null);
+  const sheet = view(live, covering, now, size);
+  // Only for a block that stands in black, and for the moment when a newer one is about to take its place.
+  const sure = !covering && !sheet.stale && live.last?.ok && live.last.value.block.status === 'verified';
+  const words = sure && live.tip ? cardOf(live.tip) : null;
+  const make = words && <Action id="card" label="Make a card for X" run={() => setCard(card?.number === words.number ? null : words)} />;
+
+  return (
+    <Sheet
+      tall={.33} poster={poster} {...sheet} groups={[startsWith(make)]}
+      extra={card && <ShareCard key={card.number} card={card} close={() => setCard(null)} />}
+    />
+  );
 }
 
 /** The size of the verifier once it runs on this device. */

@@ -7,7 +7,7 @@
 
 ## Purpose
 
-The base of all screens and the landing page.
+The base of all pages.
 
 ## Public API
 
@@ -29,7 +29,8 @@ directly: they must not import React.
 | `HIDDEN` | places without a real source: the menu, search and router skip them |
 | `ScreenProps` | what the shell gives to a screen: engine, newest block, route, store |
 | `certificate`, `savedPage`, `prepare` | a `FrozenResult` as a PDF and as an HTML page |
-| `useNow` | the moving current time, for the age of a block |
+| `cardOf`, `ShareCard` | the picture for X of a verified block |
+| `useNow` | the moving current time |
 | `format…`, `short…`, `estimateTime` | amounts, counts, sizes, times, dates, durations, ends of a root or address |
 
 `VerdictCard` goes away with its last screen.
@@ -41,7 +42,7 @@ directly: they must not import React.
   page draws the middle of the stroke, see `digits.test.ts`.
 - `sure`, `share`, `words`: what a balance says about itself, from the choice (labels in `DEPTH`), the share of the state
   that is read and its size.
-- `drawn.json`: the answers of the original drawing. Changes only with the design.
+- `drawn.json`: the original drawing. Changes only with the design.
 
 ### Numbers
 
