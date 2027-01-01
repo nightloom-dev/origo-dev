@@ -1,18 +1,18 @@
 # Module ui
 
 - Owner: naezo (see OWNERS)
-- Paths: `src/ui/`; tests are next to the code, the one of the styles in `tests/ui/`
+- Paths: `src/ui/`; tests next to the code, of the styles in `tests/ui/`
 - Contracts: types in `src/contracts`
-- Related ADRs: ADR-0006, ADR-0009
+- Related ADRs: ADR-0006, ADR-0009, ADR-0010
 
 ## Purpose
 
-The base of every screen and the landing page.
+The base of all screens and the landing page.
 
 ## Public API
 
-React modules import `src/ui`. The landing page has no React and imports plain files directly: `digits`, `cut`, `motion`,
-`format` and `readInput` must not import React.
+React modules import `src/ui`. The landing page has no React and imports `digits`, `cut`, `motion`, `format` and `readInput`
+directly: they must not import React.
 
 | Part | What it is |
 | --- | --- |
@@ -25,31 +25,31 @@ React modules import `src/ui`. The landing page has no React and imports plain f
 | `Sheet`, `ProofAction` | the sheet of a screen and what opens its proof |
 | `Header`, `Mark` | menu with the search and its answers inside; logo |
 | `readInput` | tells address, file, secret and unknown text apart |
-| `createStore` | watch list, contracts, receipts, only in this browser; drops secrets; `keep` says when the browser is full or a file is over 128 KiB; one call deletes all |
+| `createStore` | watch list, contracts, receipts, only in this browser; drops secrets; `keep` says when the browser is full or a file over 128 KiB; one call deletes all |
 | `HIDDEN` | places without a real source: the menu, search and router skip them |
 | `ScreenProps` | what the shell gives to a screen: engine, newest block, route, store |
-| `useNow` | the current time, moving, for the age of a block |
-| `format…`, `short…`, `estimateTime` | amounts, counts, sizes, times, durations, ends of an address or root |
+| `certificate`, `savedPage`, `prepare` | a `FrozenResult` as a PDF and as an HTML page |
+| `useNow` | the moving current time, for the age of a block |
+| `format…`, `short…`, `estimateTime` | amounts, counts, sizes, times, dates, durations, ends of a root or address |
 
-`VerdictCard` is old and goes away with its last screen.
+`VerdictCard` goes away with its last screen.
 
 ### Drawn digits
 
 - `digit`, `inked`, `moved`, `ring`, `one`: SVG paths for a cell. `cut`, `stems`, `shares`: cells and strokes of a number.
-- `unclosed` is the one that closes into a zero. It answers with `path` and with `edge`, `bend`, `cut`, which made its edges:
-  the landing page draws the middle of the stroke with them, as in `digits.test.ts`.
-- `sure`, `share`, `words`: what a balance says about itself. The screen gives the choice, the share of the state that is
-  read and its size. `DEPTH` holds the labels of the choice.
-- `drawn.json`: the answers of the original drawing. It changes only with the design.
+- `unclosed`: the one that closes into a zero, its `path` and the `edge`, `bend`, `cut` of its edges, from which the landing
+  page draws the middle of the stroke, see `digits.test.ts`.
+- `sure`, `share`, `words`: what a balance says about itself, from the choice (labels in `DEPTH`), the share of the state
+  that is read and its size.
+- `drawn.json`: the answers of the original drawing. Changes only with the design.
 
 ### Numbers
 
-`num.ts` holds the drawing and the motion (`Big`, `Small`), `number.tsx` the React side. React never redraws
-the inside; the same node stays until the number leaves the page.
+`num.ts` holds the drawing and the motion, `number.tsx` the React side. React never redraws the inside.
 
 - `BigNumber` fills its box: give the box a height, the margin is `--m`. One per screen.
-  - `number`: whole number as text, made by a format from a bigint. Anything else (`1.5`, `15 NOID`) throws: 1.5 would be
-    drawn as 15. The exact amount belongs to the facts. `label`: words for a screen reader.
+  - `number`: a whole number as text. Anything else (`1.5`, `15 NOID`) throws; the exact amount belongs to the facts.
+    `label`: words for a screen reader.
   - Several numbers in one line: `number={shares([{ text, share }], gap)}` with a `label`.
   - `proven`: the only way to black. `share` (0…1): the part that is checked so far; it stops short of black.
   - `truth`: what the device found instead, `''` if it only knows that the number is false; `onFall` when the digit gives way;
@@ -73,20 +73,17 @@ the inside; the same node stays until the number leaves the page.
 
 ### Header and search
 
-- `Header` is the whole `<header>`: `Mark`, the search and the menu without the places in `HIDDEN`. One per page. `at` is the word
-  of the open screen, `offline` changes what the field asks for.
+- `Header` is the whole `<header>`, one per page. `at` is the word of the open screen, `offline` changes what the field asks for.
 - `said` and `proven` are heights. The letters of `Mark` join when `proven` comes, so pass `null` while the first check is on the
   screen.
-- An address goes to `#address-…` by itself. Files and receipts pasted as text go to `open(bytes)`, never into the address of the
-  page. It opens the screen, or answers why the page cannot use the file.
-- A secret is erased before React draws the field again, and goes to nobody.
-- The `search` ref has `ask(text)` for a text from the page address, and `read(file)` for a file dropped on the page.
-- `/`, Escape and arrows are handled here.
+- An address goes to `#address-…` by itself. Files, also pasted as text, go to `open(bytes)`, never into the address of the
+  page. It opens the screen, or answers why it cannot.
+- A secret is erased before the next draw and goes to nobody.
+- The `search` ref: `ask(text)` for text from the page address, `read(file)` for a dropped file.
 
 ### Sheet
 
-A screen is one `Sheet` in its `main` and hands over data only: `src/ui/sheet.example.tsx` is one in all six states. It sizes
-and moves the number, rows, proof and focus itself.
+A screen is one `Sheet` in its `main` and hands over data only: see `src/ui/sheet.example.tsx`, all six states.
 
 - `said`, `found`: the two sentences, `\n` at a pause. They are black when `big.proven`, else olive and ultramarine; `saidInk` and
   `foundInk` say otherwise, as for a forged number (`found` is `proven`). `note`, `noteInk`: one more sentence.
@@ -95,9 +92,9 @@ and moves the number, rows, proof and focus itself.
   Inks you give (sentences, facts, cells, proof lines) stay: give `server` then.
 - `facts`, at most five: `{ name, text, ink }`. The ink has no default. A control as `text` takes none.
   `text: null` is a fact that is not checked, such as `coins: null`: the sheet writes "Not checked" in grey. Never write `0`
-  for it, nor `''`, which waits for an answer. `widths`: shares of the width when facts belong to parts of the number. `captions`:
+  or `''`, which waits for an answer. `widths`: shares of the width when facts belong to parts of the number. `captions`:
   something else there.
-- `proof`: `{ sent, checked, after }`, lines like facts. Without it the number does not open. Put `<ProofAction />` into the tools.
+- `proof`: `{ sent, checked, after }`, lines like facts. Without it the number does not open. `<ProofAction />` goes into the tools.
 - `extra`: a form or a card, open while it is there; two of one kind need a `key` each. `own`: readable without a network.
 - `tall` (.28): share of the window. `poster` (0…1): the number stands on the lower edge of the first screen.
 - `groups`: `{ before, name, head, rows, after }`. `before` is a `<div className="tools">` with an `h2` and actions. Write `false`
@@ -107,14 +104,19 @@ and moves the number, rows, proof and focus itself.
   `run` an action, with `still` only words. Any other row calls `choose(id)`, the chosen one too: keep the id in state,
   give it back as `chosen`, and change `big` and the sentences.
 
+### Certificate and saved page
+
+Both give `null` unless every verdict is `verified`, and never print `says` or `said`. `savedPage(result, file?)` has no script,
+asks for nothing and cannot check itself, so its words stay olive; `file` goes along as a link. Call `prepare()` early: it
+fetches the font, and without it saving offline throws `{ said }`.
+
 ## Depends on
 
 src/contracts.
 
 ## Notes for the worker
 
-- The source is `docs/spec/sources/design/app/`, the rules in `rules/` beside it. Carry drawing, number and motion
-  over nearly verbatim.
-- No requests, no checks. "Verified" and black are only for the status `verified`.
+- The source is `docs/spec/sources/design/app/`, the rules in `rules/` beside it. Carry it over nearly verbatim.
+- No checks. No requests but our own font for the saved page. "Verified" and black are only for the status `verified`.
 - Every sentence about the whole chain depends on `trust.kind`.
-- Reduced motion shows the last frame at once.
+- Reduced motion shows the last frame.

@@ -242,7 +242,7 @@ describe('a file', () => {
 
   test('that is too big is not read', async () => {
     const { open, search } = show();
-    const big = new File([new Uint8Array(5e6 + 1)], 'film');
+    const big = new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'film');
     const load = vi.spyOn(big, 'arrayBuffer');
     await act(() => search.current?.read(big));
     screen.getByText('This file is too big for a receipt or a contract. Nothing was sent anywhere.');
