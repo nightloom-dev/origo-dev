@@ -2,11 +2,15 @@
 import { createEngine } from './engine';
 import type { Call, Reply } from './index';
 
-const engine = createEngine(async () => {
-  const response = await fetch(new URL('../../core/origo_core.wasm', import.meta.url));
-  if (!response.ok) throw new Error(`the core did not load: HTTP ${response.status}`);
-  return response.arrayBuffer();
-});
+const engine = createEngine(
+  async () => {
+    const response = await fetch(new URL('../../core/origo_core.wasm', import.meta.url));
+    if (!response.ok) throw new Error(`the core did not load: HTTP ${response.status}`);
+    return response.arrayBuffer();
+  },
+  // The relay answers under the address of the site.
+  (path) => fetch(path),
+);
 
 self.onmessage = async ({ data }: MessageEvent<Call>) => {
   const method = engine[data.method] as (...args: unknown[]) => Promise<unknown>;

@@ -1,21 +1,47 @@
-import type { Engine, Outcome } from '../../contracts';
+import type { Core, Engine, FailureCode, Outcome } from '../../contracts';
 import { loadCore } from '../../core';
+import { checkCoins } from './address';
+import { type Fetch, RelayFailure } from './relay';
 
-const failed = (code: 'core_failed' | 'server_down', detail: string): Outcome<never> => ({ ok: false, code, detail });
+const failed = (code: FailureCode, detail: string): Outcome<never> => ({ ok: false, code, detail });
 
-/** The engine without the worker around it. `loadWasm` returns the bytes of the module. */
-export function createEngine(loadWasm: () => Promise<ArrayBuffer>): Engine {
+/**
+ * The engine without the worker around it. `loadWasm` returns the bytes of the module, `fetch` reaches the site and
+ * the relay.
+ */
+export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch, load = loadCore): Engine {
+  let module: Promise<{ core: Core; wasmBytes: number }> | undefined;
+  const start = () =>
+    (module ??= (async () => {
+      const wasm = await loadWasm();
+      return { core: await load(wasm), wasmBytes: wasm.byteLength };
+    })());
+
+  /** Runs `task`; a module that failed is dropped, so the next call starts a fresh one. */
+  async function run<T>(task: () => Promise<T>): Promise<Outcome<T>> {
+    try {
+      return { ok: true, value: await task() };
+    } catch (error) {
+      if (error instanceof RelayFailure) return failed(error.code, error.message);
+      module = undefined;
+      return failed('core_failed', String(error));
+    }
+  }
+
   return {
-    async ready() {
-      try {
-        const wasm = await loadWasm();
-        await loadCore(wasm);
-        return { ok: true, value: { wasmBytes: wasm.byteLength } };
-      } catch (error) {
-        return failed('core_failed', String(error));
-      }
+    ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
+    async checkAddress(address) {
+      const checked = await run(async () => {
+        const { core } = await start();
+        // The core knows how an address is written: with no verified block it only reads the address.
+        const nowhere = { height: 0n, blockHash: '00'.repeat(32), logSlots: 0, slots: [], siblings: [] };
+        return core.verifySlots({ chain: 0, height: 0n }, address, nowhere).status !== 'rejected';
+      });
+      if (!checked.ok) return checked;
+      // A mistyped address is not sent anywhere.
+      if (!checked.value) return failed('bad_address', 'this is not an address of the network');
+      return run(() => checkCoins(fetch, async () => (await start()).core, address));
     },
-    checkAddress: async () => failed('server_down', 'no relay is connected yet'),
     checkDocument: async () => failed('server_down', 'no relay is connected yet'),
   };
 }
