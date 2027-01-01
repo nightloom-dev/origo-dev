@@ -26,6 +26,9 @@ src/contracts, src/ui.
 - States of every screen: computing, verified, not verified, forgery, server down, server behind.
 - 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.
+- Portfolio checks its addresses one after another (`places.ts`). Amounts are added up in black only when all of them are
+  proven at the same block: between two blocks a coin can move from one address to another. An address that fails is named,
+  and the sum of the others stays, in olive. Only `checkAddress` goes out, and a note has no way into it.
 - A new screen takes `ScreenProps` and goes into `SCREENS` in `index.tsx`. `Plain` holds the screens that do not use `Sheet` yet.
 - A file opens its own screen and lives in memory until the page is closed: receipts on `#receipts`, a contract and the
   recovery details of a vote on `#contract`. It never gets into the page address or the storage by itself.

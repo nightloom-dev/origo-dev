@@ -6,10 +6,11 @@ import { Header, createStore, type ScreenProps, type SearchHandle } from '../../
 import { AddressScreen } from './address';
 import { createChain } from './chain';
 import { FAILURE_TEXT } from './failure';
+import { PortfolioScreen } from './portfolio';
 import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
 import { CheckScreen, Plain } from './screens';
 
-const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen };
+const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen, portfolio: PortfolioScreen };
 
 const NO_FILE = 'Choose a file, or drop it on the page. It is read on this device.';
 const EMPTY_TEXT: Partial<Record<Word, string>> = { receipts: NO_FILE, contract: NO_FILE };
