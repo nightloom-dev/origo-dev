@@ -22,6 +22,7 @@ src/contracts, src/ui.
 ## Notes for the worker
 
 - The layout is `Sheet` of `src/ui`; a screen only fills it. The source of a screen is `docs/spec/sources/design/app/screens/`.
+- Address is `address.tsx`. Black only for a verified answer of a server that is not behind. "From block 0" only for a proven history.
 - States of every screen: computing, verified, not verified, forgery, server down, server behind.
 - 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.

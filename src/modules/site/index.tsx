@@ -3,9 +3,11 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncEx
 import { flushSync } from 'react-dom';
 import type { DocumentResult, Engine } from '../../contracts';
 import { Header, createStore, type ScreenProps, type SearchHandle } from '../../ui';
+import { AddressScreen } from './address';
 import { createChain } from './chain';
+import { FAILURE_TEXT } from './failure';
 import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
-import { AddressScreen, CheckScreen, FAILURE_TEXT, Plain } from './screens';
+import { CheckScreen, Plain } from './screens';
 
 const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen };
 

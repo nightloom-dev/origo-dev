@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AddressResult, DocumentResult, Engine, FailureCode, Outcome, Status, TipResult } from '../../src/contracts';
 import { Site } from '../../src/modules/site';
+import { stubResizeObserver } from '../../src/ui/testing';
 
 const ADDRESS = `o1${'q'.repeat(58)}`;
 const NOW = 1_798_761_600;
@@ -52,12 +53,17 @@ const go = (hash: string) => act(async () => {
   window.location.hash = hash;
   await new Promise((done) => window.addEventListener('hashchange', done, { once: true }));
 });
+const fact = (name: string) => screen.getByText(name, { selector: '.facts span' }).nextElementSibling;
+/** The sentence that says the device has checked it. Only a verified answer has it. */
+const verified = () => screen.findByText(/Your device checked/, { selector: '.found' });
 const heading = (name: string) => screen.findByRole('heading', { name });
 
 beforeEach(() => {
   // jsdom has no media queries and does not scroll.
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('scrollTo', vi.fn());
+  stubResizeObserver();
+  Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear();
 });
 afterEach(() => {
@@ -78,13 +84,13 @@ describe('address', () => {
     expect(document.activeElement).toBe(field());
     await user.keyboard(`${ADDRESS}{Enter}`);
 
-    await heading('Verified on this device');
+    await verified();
     expect(engine.checkAddress).toHaveBeenCalledExactlyOnceWith(ADDRESS);
     expect(window.location.hash).toBe(`#address-${ADDRESS}`);
-    screen.getByText('1.5 NOID');
+    expect(fact('Amount')?.textContent).toBe('1.5\u00a0NOID');
+    expect(fact('Amount')?.getAttribute('data-ink')).toBe('proven');
     expect(screen.getAllByRole('row')).toHaveLength(3);
-    screen.getByText('Block 300 000, 2 minutes ago');
-    screen.getByText('At the tip the server reports.');
+    expect(fact('Block')?.textContent).toBe('300\u00a0000, 2\u00a0minutes ago, at tip');
     screen.getByText('The server may have left coins out.');
   });
 
@@ -92,11 +98,11 @@ describe('address', () => {
     const other = `o1${'p'.repeat(58)}`;
     const { engine, user } = open();
     await user.type(field(), `${ADDRESS}{Enter}`);
-    await heading('Verified on this device');
+    await verified();
     await user.clear(field());
     await user.type(field(), `${other}{Enter}`);
     await screen.findByText(other);
-    await heading('Verified on this device');
+    await verified();
     expect(engine.checkAddress.mock.calls).toEqual([[ADDRESS], [other]]);
   });
 
@@ -104,7 +110,7 @@ describe('address', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW * 1000 });
     window.history.replaceState(null, '', `#address-${ADDRESS}`);
     open(ok(result('verified', 7200, 300_005n)));
-    await screen.findByText('The server reports a newer tip: block 300 005.');
+    await screen.findByText(/The server reports a newer tip: block 300.005\./);
     screen.getByText(/more than an hour old/);
     screen.getByText(ADDRESS);
   });
@@ -113,21 +119,22 @@ describe('address', () => {
     let answer: (outcome: Outcome<AddressResult>) => void = () => {};
     const { user } = open(new Promise((resolve) => (answer = resolve)));
     await user.type(field(), `${ADDRESS.toUpperCase()}{Enter}`);
-    await screen.findByText('Checking…');
+    await screen.findByText(/Your device is checking/);
     await act(async () => answer(ok(result())));
-    expect(screen.queryByText('Checking…')).toBeNull();
-    await heading('Verified on this device');
+    expect(screen.queryByText(/is checking/)).toBeNull();
+    await verified();
   });
 
   test.each<[Status, string]>([
-    ['rejected', 'Forged or damaged'],
-    ['unverified', 'Not checked'],
+    ['rejected', 'It did not pass the check of your device.'],
+    ['unverified', 'Your device could not check it.'],
   ])('shows no amount for a %s result', async (status, title) => {
     const { user } = open(ok(result(status)));
     await user.type(field(), `${ADDRESS}{Enter}`);
-    await heading(title);
+    await screen.findByText(title);
     expect(screen.queryByText(/[\d.] NOID/)).toBeNull();
-    expect(screen.queryByText(/Verified on this device/)).toBeNull();
+    expect(screen.queryByText(/Your device checked/)).toBeNull();
+    expect(document.querySelector('.face')).toBeNull();
   });
 
   test.each<[FailureCode, string]>([
@@ -139,11 +146,11 @@ describe('address', () => {
   ])('reports %s as a failure, not a verdict, and can retry', async (code, title) => {
     const { engine, user } = open(fail(code));
     await user.type(field(), `${ADDRESS}{Enter}`);
-    await heading(title);
-    expect(screen.queryByText(/Forged|Verified on/)).toBeNull();
+    await screen.findByText(title);
+    expect(screen.queryByText(/did not pass|Your device checked/)).toBeNull();
     await user.type(field(), `${ADDRESS}{Enter}`);
     await vi.waitFor(() => expect(engine.checkAddress).toHaveBeenCalledTimes(2));
-    await heading(title);
+    await screen.findByText(title);
   });
 
   test('is not sent when it is not one', async () => {
@@ -284,7 +291,7 @@ describe('routes', () => {
   test('#find- opens an address, and the search explains any other text', async () => {
     window.history.replaceState(null, '', `#find-${ADDRESS.toUpperCase()}`);
     const { engine } = open();
-    await heading('Verified on this device');
+    await verified();
     expect(window.location.hash).toBe(`#address-${ADDRESS}`);
     expect(engine.checkAddress).toHaveBeenCalledExactlyOnceWith(ADDRESS);
     await go('#find-100%25%20mine');
