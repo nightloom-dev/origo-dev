@@ -59,6 +59,15 @@ redraws the inside; the same node stays until the number leaves the page.
   - `ref` has `pull(-1…1)`, `rest(open)`, `again()` and `most` for a finger and a second check.
 - `SmallNumber`: `number`, `ink` (`server` if not said), `up` while it stands in the big place, `height` (20).
 
+### Sentences and controls
+
+- `Words` gets the sentences and whose words they are. It measures them itself, so a line that has no room breaks elsewhere.
+- `Action` is a link with `href`, else a button. `run` throws `{ said: 'why' }` when it cannot be done, and the button says it.
+- `Choice` is controlled by `value`. An arrow goes to the next word and picks it.
+- `Field` gives `ref` and every other prop to its input. An error is a sentence beside it, written by the screen.
+- `Track` takes `open` and gives the focus back when it closes. Keep passing its children while it is closed, or they vanish
+  before it has closed. Escape belongs to the screen.
+
 ## Depends on
 
 src/contracts.

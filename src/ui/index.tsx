@@ -6,6 +6,7 @@ import { inkOf } from './ink';
 import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
 export { shares } from './cut';
+export { Action, Choice, CopyAction, Field, Track } from './controls';
 export * from './format';
 export { HIDDEN } from './hidden';
 export { inkOf } from './ink';
@@ -14,6 +15,7 @@ export { BigNumber, SmallNumber, type NumberHandle } from './number';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
 export { createStore } from './store';
+export { Words } from './words';
 
 const OLD_BLOCK_SECONDS = 3600n;
 
