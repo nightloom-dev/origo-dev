@@ -1,0 +1,20 @@
+/* The Developers screen: one line of code in the place of the number, and parts with a title of their own. */
+
+/* The sheet has no place for a line between the sentences and the facts, so the line comes in `extra` and is moved up. */
+.sheet:has(.code) { display: flex; flex-direction: column; }
+.sheet:has(.code) > .words { order: -2; }
+.sheet:has(.code) > .extra { order: -1; }
+
+.code { padding: 30px var(--m) 0; color: var(--both); font-weight: 600; font-size: calc((var(--w, 100vw) - 2 * var(--m)) * .052); line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; }
+.code b { font-weight: inherit; white-space: nowrap; color: var(--ultramarine); }
+
+.part { padding: 88px var(--m) 20px; scroll-margin-top: 60px; color: var(--both); }
+.trust { display: grid; grid-template-columns: 40% 60%; }
+.trust > div { padding: 0 var(--m); }
+.trust dl { gap: 10px 16px; padding-top: 12px; }
+
+@media (max-width: 699px) {
+  .code { font-size: calc((var(--w, 100vw) - 2 * var(--m)) * .1); white-space: normal; padding-top: 24px; }
+  .part { padding-top: 64px; padding-bottom: 12px; }
+  .trust { grid-template-columns: 1fr; gap: 24px 0; }
+}

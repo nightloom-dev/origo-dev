@@ -224,6 +224,8 @@ describe('the sum', () => {
   });
 
   test('is never made of two blocks', async () => {
+    // The page reads the clock before the blocks are made. A second that ends in between would make them a minute younger.
+    vi.useFakeTimers({ toFake: ['Date'] });
     keep([A, 'Savings'], [B, 'Shop']);
     let height = 100n;
     const { checkAddress } = open(async (address) => holds(address, 5, address === A && height === 100n ? height++ : height));

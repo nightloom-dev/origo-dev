@@ -4,13 +4,18 @@ import { flushSync } from 'react-dom';
 import type { DocumentResult, Engine } from '../../contracts';
 import { Header, base64, createStore, type ScreenProps, type SearchHandle } from '../../ui';
 import { AddressScreen } from './address';
-import { createChain } from './chain';
+import { createChain, type Live } from './chain';
+import { CheckScreen } from './check';
 import { FAILURE_TEXT } from './failure';
 import { PortfolioScreen } from './portfolio';
 import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
-import { CheckScreen, Plain } from './screens';
+import { Plain } from './screens';
 
-const SCREENS: Partial<Record<Word, ComponentType<ScreenProps>>> = { check: CheckScreen, address: AddressScreen, portfolio: PortfolioScreen };
+const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live }>>> = {
+  check: CheckScreen,
+  address: AddressScreen,
+  portfolio: PortfolioScreen,
+};
 
 const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or drop it on the page. It is read on this device.' };
 
@@ -25,7 +30,8 @@ interface SiteProps {
 export function Site({ engine, receipts: Receipts, documents: Document }: SiteProps) {
   const [chain] = useState(() => createChain(engine));
   const [store] = useState(createStore);
-  const { said, tip, online } = useSyncExternalStore(chain.subscribe, chain.live);
+  const live = useSyncExternalStore(chain.subscribe, chain.live);
+  const { said, tip, online } = live;
   // `visit` grows with every way to a screen, so the same address asked for again is checked again.
   const [{ at, arg, visit }, setView] = useState(() => {
     const { at, arg } = placeOf(window.location.hash);
@@ -152,7 +158,7 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
         {at === 'receipts' ? (
           <Receipts key={visit} {...given} file={receipt} />
         ) : Screen ? (
-          <Screen key={visit} {...given} />
+          <Screen key={visit} {...given} live={live} />
         ) : (
           <Plain>
             <h1 className="statement">{nameOf(at)}</h1>

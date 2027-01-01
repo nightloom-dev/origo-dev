@@ -8,6 +8,8 @@ import { Site } from '../../src/modules/site';
 import { stubResizeObserver } from '../../src/ui/testing';
 
 const ADDRESS = `o1${'q'.repeat(58)}`;
+/** The screen Check is known by what stands above its rows. */
+const CHECK = 'No address at hand? Start with one of these.';
 const NOW = 1_798_761_600;
 const SECRET = /looks like a secret/;
 const RECEIPT: DocumentResult = {
@@ -318,8 +320,8 @@ describe('file', () => {
 
 describe('routes', () => {
   test.each([
-    ['', 'Origo', 'Origo app'],
-    ['#check', 'Origo', 'Origo app'],
+    ['', CHECK, 'Origo app'],
+    ['#check', CHECK, 'Origo app'],
     ['#portfolio', 'Portfolio', 'Portfolio – Origo'],
     ['#receipts', 'Your receipts', 'Receipts – Origo'],
     ['#contract', 'Contract', 'Contract – Origo'],
@@ -338,7 +340,7 @@ describe('routes', () => {
     open();
     await go('#lab');
     await go(hash);
-    await heading('Origo');
+    await heading(CHECK);
     expect(window.location.hash).toBe('#check');
   });
 

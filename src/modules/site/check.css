@@ -1,0 +1,11 @@
+/* The plate of the first check. It is a second print of the page in white, over everything else. */
+.plate { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: var(--ultramarine); color: var(--paper); pointer-events: none; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.plate * { color: inherit !important; }
+.plate header, .plate nav, .plate .line, .plate .face { background: none; box-shadow: none; view-transition-name: none; }
+/* Both inks have met here, so the number is black. */
+.plate .hold .olive { fill: var(--both); }
+.plate .mark svg, .plate .mark :is(.olive, .blue) { fill: var(--paper); mix-blend-mode: normal; }
+.plate .bar { background: currentColor; }
+@media (max-width: 699px) {
+  .plate nav { background: var(--ultramarine); }
+}
