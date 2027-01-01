@@ -11,7 +11,7 @@ The page: shell, input line, Address, Watchlist and What is verified.
 
 ## Public API
 
-`Site`.
+`Site`: takes an `Engine` and the screen for documents. Routes: `#/address/<address>`, `#/document`.
 
 ## Depends on
 
