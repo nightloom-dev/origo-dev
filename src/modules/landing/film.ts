@@ -13,7 +13,7 @@ import { calm, curve, mix, part, SWELL } from '../../ui/motion';
 import { closing } from './closing';
 
 export const OLIVE = '#7a7a00', ULTRAMARINE = '#2b2be0';
-const PAPER = '#ffffff';
+export const PAPER = '#ffffff';
 
 /** A place on the sheet, in device pixels. */
 export interface Box { x: number; y: number; w: number; h: number }
