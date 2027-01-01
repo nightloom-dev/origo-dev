@@ -1,5 +1,5 @@
 // What a contract says on the sheet. Only data: the sheet draws it. Every phrase is made from the rules that were read.
-import type { AddressResult, BlockRef, ContractFacts, DocumentResult, TipResult, Verdict } from '../../contracts';
+import type { AddressResult, BlockRef, ContractFacts, TipResult, Verdict, VotingFacts } from '../../contracts';
 import {
   CAVEAT_TEXT, CHECK_TEXT, estimateTime, formatAge, formatCount, formatMany, formatMoment, formatNoid, formatSpan, formatTime,
   OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, shortAddress, type SheetLine, type SheetProps, type SheetRow,
@@ -10,7 +10,9 @@ type Rule = ContractFacts['rules'][number];
 type Told = { text: string; ink: Ink };
 type Ink = 'proven' | 'server' | 'device';
 /** `read` is there once the file is read: `rows` are the terms in plain words, `rules` the same terms as they are. */
-export type ContractView = SheetProps & { read?: { address: string; ink: Ink; rows: SheetRow[]; rules: SheetRow[] } };
+export type ContractView = SheetProps & { read?: { address: string; ink: Ink; rows: SheetRow[]; rules: SheetRow[]; back?: Step[] } };
+/** A step on the way back of the money. `copy`: what the button says and what it copies. */
+type Step = { id: string; name: string; text: string; copy?: readonly [label: string, text: string] };
 
 interface Around {
   tip: TipResult | null;
@@ -47,16 +49,19 @@ export function contractView(answer: Answer, around: Around): ContractView {
   }
   if (!answer.ok) return { said: 'This contract\nis not checked.', saidInk: 'grey', found: FAILED[answer.code] };
   const result = answer.value;
-  if (result.kind !== 'contract') return { said: 'This file is not\na contract.', saidInk: 'grey', found: 'Your device found\nno terms in it.' };
+  if (result.kind !== 'contract' && result.kind !== 'voting_recovery') {
+    return { said: 'This file is not\na contract.', saidInk: 'grey', found: 'Your device found\nno terms in it.' };
+  }
   const { status, reason, facts } = result.verdict;
-  if (facts) return termsView(result, facts, around);
+  if (facts) return termsView(result.verdict, result.coins, facts, around);
   return {
-    said: 'The file says\nit is a contract.', note: reason ? REASON_TEXT[reason] : '',
+    said: 'The file says\nit holds a contract.', note: reason ? REASON_TEXT[reason] : '',
     found: status === 'rejected' ? 'Your device found\nno such terms in it.' : 'Your device cannot\nread its terms.',
   };
 }
 
-function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract' }>, facts: ContractFacts, { tip, known, now }: Around): ContractView {
+function termsView(verdict: Verdict<unknown>, coins: AddressResult | null, read: ContractFacts | VotingFacts, { tip, known, now }: Around): ContractView {
+  const [facts, vote] = 'contract' in read ? [read.contract, read] : [read, null];
   // The device makes the address out of the terms. All they lack then is a block, and coins proven at that address bring one.
   const answer = coins?.coins, seen = provenBlock(answer);
   const late = seen && known && seen.height < known.height ? known.height - seen.height : 0n;
@@ -76,14 +81,14 @@ function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract
     ].filter(Boolean).join(' '),
     proof: proofOf(verdict, coins, facts.address, ink),
   };
-  const read = (rows: SheetRow[]) => ({
-    address: facts.address, ink, rows,
+  const told = (rows: SheetRow[], back?: Step[]) => ({
+    address: facts.address, ink, rows, back,
     rules: facts.rules.map((rule, i) => row(`rule-${i}`, rule.op, rule.args.join(', ') || 'allowed', bytesOf(rule))),
   } as const);
   if (!plain) {
     return {
       ...shared, said: 'Origo does not know\nthis contract.', saidInk: 'grey', found: 'Your device read the rules.\nThey stand below as they are.',
-      facts: [inside.fact], read: read([insideRow]),
+      facts: [inside.fact], read: told([insideRow]),
     };
   }
 
@@ -108,10 +113,10 @@ function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract
     facts: [
       inside.fact,
       { name: 'Opens', text: when || `at block ${block}`, ink },
-      { name: plain.alone ? 'Belongs to' : 'Who gets it then?', text: shortAddress(plain.to), ink },
+      { name: vote ? 'Comes back to' : plain.alone ? 'Belongs to' : 'Who gets it then?', text: shortAddress(plain.to), ink },
       { name: 'Can anyone else take it?', text: early.who && left !== 0n ? `Yes, ${early.who}` : 'No', ink },
     ],
-    read: read([
+    read: told([
       insideRow,
       row('opens', 'When does it open?', `At block ${block}. ${day}`, place('deadline')),
       row('gets', 'Who gets it then?', `The ${plain.owner}, ${shortAddress(plain.to)}, and nobody else.`, place('recovery_recipient')),
@@ -120,8 +125,29 @@ function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract
       row('change', 'Can the terms change?', plain.counts
         ? 'The rules cannot. Every payment moves the counters, so what is left goes on to a new address.'
         : 'No. The address is made of them, so other terms would be another address.', 'the address'),
-    ]),
+      ...(vote ? [row('vote', 'Is it a vote?', 'The chain cannot tell. Your device read only the lock in this file. A name in the file proves nothing, so it is not shown.', '')] : []),
+    ], vote ? wayBack(vote, day) : undefined),
   };
+}
+
+/**
+ * How the official desktop wallet gives the money back. Its words are those of the menu of version 2.1.1. Nobody has tried a
+ * real file of a vote in it, so the third step also says what to do when the wallet does not take the file.
+ */
+function wayBack({ contract, unlockHeight, returnAddress }: VotingFacts, day: string): Step[] {
+  const block = formatCount(unlockHeight), to = shortAddress(returnAddress);
+  return [
+    { id: 'keep', name: 'Keep the file', text: 'It holds the terms. Without them nobody finds the contract again, not even with the key. There may be a secret in it, so Origo keeps no copy.' },
+    { id: 'wait', name: `Wait for block ${block}`, text: day, copy: ['Copy the block', String(unlockHeight)] },
+    {
+      id: 'open', name: 'Open the desktop wallet', copy: ['Copy the contract', contract.address],
+      text: `The official one, on the computer that has the key of ${to}. Choose Contracts, then Open file, give it this file and add it to My contracts. If it finds no contract rules there, ask whoever gave you the file for one made with Share contract.`,
+    },
+    {
+      id: 'return', name: 'Press Withdraw / Return', copy: ['Copy the return address', returnAddress],
+      text: `It is in My contracts, under Actions. Then come Review withdrawal and Confirm. What is inside goes to ${to}, less the fee. No website takes part in it.`,
+    },
+  ];
 }
 
 /** The block a proof has tied the verdict to. */
@@ -214,7 +240,7 @@ function wordsOf({ template, rules }: ContractFacts): PlainWords | null {
 
 // ---------------------------------------------------------------- the proof
 
-function proofOf(terms: Verdict<ContractFacts>, coins: AddressResult | null, address: string, ink: 'proven' | 'server'): SheetProps['proof'] {
+function proofOf(terms: Verdict<unknown>, coins: AddressResult | null, address: string, ink: 'proven' | 'server'): SheetProps['proof'] {
   const { block = null, facts = null } = coins?.coins ?? {}, trust = coins?.trust;
   const sent: SheetLine[] = [
     { name: 'The terms', text: '699 bytes, out of the file', ink },

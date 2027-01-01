@@ -51,32 +51,23 @@ export function receiptView(answer: Answer, tip: TipResult | null): SheetProps {
 }
 
 function paymentView(verdict: Verdict<PaymentFacts>, facts: PaymentFacts, trust: Trust | null, tip: TipResult | null): SheetProps {
-  const { status, reason } = verdict, proven = status === 'verified', ink = inkOf(status);
+  const proven = verdict.status === 'verified', ink = inkOf(verdict.status);
   const { paid, sum, change, to } = split(facts);
-  const height = formatCount(facts.claimedHeight), other = reason === 'block_mismatch';
+  const height = formatCount(facts.claimedHeight), { found, place, note, checked } = blockOf(verdict, trust);
   const kept = nodesKeep(verdict, facts.claimedHeight, tip);
 
   const nodes: SheetFact = { name: 'Do nodes still have it?', ...(kept === null ? { text: null } : { text: kept, ink: 'grey' }) };
   const line = (name: string, text: string): SheetLine => ({ name, text, ink });
-  const checked: SheetLine[] = verdict.checked.map((check) => ({ name: CHECK_TEXT[check], text: 'holds', ink: proven ? 'proven' : 'device' }));
-  if (!proven && reason) {
-    // "Another block" holds only as far as the checkpoint does, so this names who signed it.
-    const text = REASON_TEXT[reason] + (other ? ` ${checkedFrom(trust)} The receipt may come from a branch that lost.` : '');
-    checked.push({ name: CHECK_TEXT.main_chain, text, ink: 'device' });
-  }
 
   return {
     said: sentence(sum, proven),
-    found: proven
-      ? checkedFrom(trust)
-      : `The receipt holds together,\nbut ${other ? 'the chain has another block.' : 'its block is not checked.'}`,
-    note: verdict.notChecked.map((caveat) => CAVEAT_TEXT[caveat]).join(' '),
+    found, note,
     big: { number: formatCount(sum / MICRO), label: formatNoid(sum), proven },
     facts: [
       { name: 'Paid to', text: to, ink },
       { name: 'Paid from', text: facts.from.map(shortAddress).join(', '), ink },
       { name: 'Paid on', text: formatDay(facts.claimedTime, true), ink },
-      { name: 'Block', text: `${height}, ${proven ? 'in the main chain' : other ? 'not in the main chain' : 'not checked'}`, ink },
+      { name: 'Block', text: `${height}, ${place}`, ink },
       nodes,
     ],
     proof: {
@@ -90,6 +81,23 @@ function paymentView(verdict: Verdict<PaymentFacts>, facts: PaymentFacts, trust:
       ],
       checked,
     },
+  };
+}
+
+/** What is known of the block of a receipt that holds by itself: in a sentence, in a word and in the lines of the proof. */
+export function blockOf({ status, reason, checked, notChecked }: Verdict<unknown>, trust: Trust | null) {
+  const proven = status === 'verified', other = reason === 'block_mismatch';
+  const lines = checked.map((check): SheetLine => ({ name: CHECK_TEXT[check], text: 'holds', ink: proven ? 'proven' : 'device' }));
+  if (!proven && reason) {
+    // "Another block" holds only as far as the checkpoint does, so this names who signed it.
+    const text = REASON_TEXT[reason] + (other ? ` ${checkedFrom(trust)} The receipt may come from a branch that lost.` : '');
+    lines.push({ name: CHECK_TEXT.main_chain, text, ink: 'device' });
+  }
+  return {
+    found: proven ? checkedFrom(trust) : `The receipt holds together,\nbut ${other ? 'the chain has another block.' : 'its block is not checked.'}`,
+    place: proven ? 'in the main chain' : other ? 'not in the main chain' : 'not checked',
+    note: notChecked.map((caveat) => CAVEAT_TEXT[caveat]).join(' '),
+    checked: lines,
   };
 }
 

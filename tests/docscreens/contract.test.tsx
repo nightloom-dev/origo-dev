@@ -52,6 +52,14 @@ const contract = (facts: ContractFacts, at: AddressResult | null): DocumentResul
 const unread = (status: Status, reason: Reason): DocumentResult => ({
   kind: 'contract', trust: null, coins: null, verdict: { status, reason, block: null, checked: [], notChecked: [], facts: null },
 });
+/** A file of a vote: the vault in it, whatever else the file says. */
+const vote = (at: AddressResult | null): DocumentResult => ({
+  kind: 'voting_recovery', trust: at?.trust ?? null, coins: at,
+  verdict: {
+    status: 'well_formed', reason: 'no_verified_block', block: null, checked: ['document_form', 'contract_address'], notChecked: ['main_chain_not_checked'],
+    facts: { contract: VAULT, unlockHeight: OPENS, returnAddress: A },
+  },
+});
 const tipAt = (height: bigint): TipResult => ({
   block: { status: 'verified', reason: null, block: block(height), checked: [], notChecked: [], facts: null },
   trust: CHECKPOINT, serverTip: height, cost: { headers: 1, bytes: 1, milliseconds: 1 },
@@ -175,6 +183,68 @@ describe('what is not proven is not black, and the sentence says what is missing
     expect([words('.found'), words('.note')]).toEqual([found, note]);
     expect(document.querySelector('.big, tr')).toBeNull();
     expect(black()).toEqual([]);
+  });
+});
+
+describe('a file of a vote is the same page with the way back', () => {
+  const steps = ['Keep the file', 'Wait for block 508 000', 'Open the desktop wallet', 'Press Withdraw / Return'];
+
+  test('coins proven at its address: how many blocks are left, where it goes and how much is locked', () => {
+    render(<DocumentScreen result={vote(coins('verified'))} />);
+    expect(words('.said')).toBe('This lock opens in this many blocks.');
+    expect(words('.big .sr')).toBe('21 675 blocks');
+    expect(told('Inside')).toEqual(['138 000.5 NOID', 'proven']);
+    expect(told('Opens')[0]).toMatch(/^about 8 January/);
+    expect(told('Comes back to')).toEqual(['o1aaaaaa…aaaaaa', 'proven']);
+    expect(words('.note')).toContain('trusting nightloom for block 486 000');
+    expect(page()).not.toMatch(/block 0\b|no server/i);
+    expect(screen.queryByText('Belongs to')).toBeNull();
+  });
+
+  test('nobody is told that it is a vote or whose vote it is', () => {
+    render(<DocumentScreen result={vote(coins('verified'))} />);
+    expect(row('Is it a vote?')[0]).toBe('The chain cannot tell. Your device read only the lock in this file. A name in the file proves nothing, so it is not shown.');
+    cleanup();
+    show(VAULT, coins('verified'));
+    expect(screen.queryByText('Is it a vote?')).toBeNull();
+    expect(page()).not.toContain('How to get it back');
+  });
+
+  test('the way back: the block, the contract and the address are copied whole', async () => {
+    const clipboard = { writeText: vi.fn(() => Promise.resolve()) };
+    vi.stubGlobal('navigator', { ...navigator, clipboard });
+    render(<DocumentScreen result={vote(coins('verified'))} />);
+    const table = screen.getByRole('table', { name: 'How to get it back without any site' });
+    expect([...table.querySelectorAll('th')].map((name) => flat(name.textContent))).toEqual(steps);
+    expect(row('Wait for block 508 000')[0]).toMatch(/^At a block every 30 seconds that is about 8 January/);
+    expect(row('Press Withdraw / Return')[0]).toContain('What is inside goes to o1aaaaaa…aaaaaa, less the fee.');
+    for (const name of ['Copy the block', 'Copy the contract', 'Copy the return address']) await press(name);
+    expect(clipboard.writeText.mock.calls).toEqual([['508000'], [ADDRESS], [A]]);
+  });
+
+  test.each<[string, AddressResult | null, string, string, string]>([
+    ['no answer', null, 'The coins are not checked.', 'Not checked', 'grey'],
+    ['no coins named', coins('well_formed', 'no_coins_named'), 'The server named no coins.', 'no coins, says the server', 'server'],
+    ['a false answer', coins('rejected', 'state_root'), 'The coins did not pass its check.', 'did not pass the check', 'device'],
+    ['an answer nobody could check', coins('unverified', 'not_supported_here'), 'The coins are not checked.', 'Not checked', 'grey'],
+  ])('%s about the coins: the block and the address still stand, and nothing is black', (_, at, missing, inside, ink) => {
+    render(<DocumentScreen result={vote(at)} />);
+    expect(words('.found')).toBe(`Your device read the terms. ${missing}`);
+    expect(told('Inside')).toEqual([inside, ink]);
+    expect(told('Comes back to')).toEqual(['o1aaaaaa…aaaaaa', 'server']);
+    expect(row('When does it open?')[0]).toContain('At block 508 000.');
+    expect(black()).toEqual([]);
+    if (!at) expect(page()).not.toMatch(/no coins|empty|\b0 NOID/i);
+  });
+
+  test.each<[Status, Reason, string, string]>([
+    ['unverified', 'unsupported_version', 'Your device cannot read its terms.', 'This version of the format is not supported.'],
+    ['rejected', 'malformed', 'Your device found no such terms in it.', 'The data does not have the expected form.'],
+  ])('a file that is %s has no lock to show', (status, reason, found, note) => {
+    render(<DocumentScreen result={{ kind: 'voting_recovery', trust: null, coins: null, verdict: { status, reason, block: null, checked: [], notChecked: [], facts: null } }} />);
+    expect([words('.said'), words('.found'), words('.note')]).toEqual(['The file says it holds a contract.', found, note]);
+    expect(document.querySelector('.big, tr')).toBeNull();
+    expect(page()).not.toMatch(/forged|false/i);
   });
 });
 
@@ -359,6 +429,17 @@ describe('the screen', () => {
     await press('Take it out of my portfolio');
     expect(store.lists().contracts).toEqual([]);
     expect(words('.said')).toBe('This lock opens in this many blocks.');
+  });
+
+  test('a file of a vote may hold a secret, so nothing offers to keep it', async () => {
+    const { checkDocument, retip } = await open({ ok: true, value: vote(coins('verified', null, CLOSED + 30n)) });
+    expect(screen.queryByRole('button', { name: /portfolio/ })).toBeNull();
+    // The block proven by it measures the next answer too.
+    checkDocument.mockResolvedValueOnce({ ok: true, value: vote(coins('verified')) });
+    retip(null, new Uint8Array([4, 5]));
+    await settle();
+    behind(30);
+    expect(screen.getByRole('button', { name: 'Check it again' })).toBeTruthy();
   });
 
   test('without a file it shows what was kept, or asks for one', async () => {
