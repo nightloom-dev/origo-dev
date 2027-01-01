@@ -417,7 +417,10 @@ dependencies = [
  "chain",
  "contracts",
  "documents",
+ "ed25519-dalek",
+ "hex",
  "history",
+ "noid_chain",
  "serde",
  "serde_json",
 ]
