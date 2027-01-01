@@ -93,7 +93,7 @@ export class Big {
   // Another number takes this place. Nothing travels: the digits share one room, so some can only grow while the others
   // give way. An old digit gives its ink back, the new one takes it.
   show(cells: Cell[], { proven = false, keep = false, mine = false, ms = 280 }: Show = {}): Promise<boolean> {
-    this.turn++;
+    const turn = ++this.turn;
     this.wake?.();
     const goal = proven || mine ? 1 : 0, first = this.cells.length - 1;
     for (let i = 0; i < Math.max(cells.length, this.cells.length); i++) {
@@ -124,7 +124,7 @@ export class Big {
       }
       this.draw();
     }).then((whole) => {
-      if (!whole) return false;
+      if (!whole || turn !== this.turn) return false;     // another number may come before this answer does
       this.cells.length = cells.length;
       for (const cell of this.cells) cell.ink = cell.ink.filter((l) => l.to);
       this.draw();
