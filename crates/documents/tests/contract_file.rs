@@ -65,7 +65,10 @@ fn bytes_hex_text_and_wallet_json_are_the_same_contract() {
     let facts = verdict.facts.unwrap();
     let (payer, payee) = (PAYER.to_bech32(), PAYEE.to_bech32());
     assert_eq!(facts.address, opening.root().to_bech32());
-    assert_eq!((&facts.template, facts.unlock_height), (&None, None));
+    assert_eq!(
+        (facts.template.as_deref(), facts.unlock_height),
+        (Some("refundable_payment"), None)
+    );
     assert_eq!(facts.parties, [payee.clone(), payer.clone()]);
     assert_eq!(
         rules(&facts),

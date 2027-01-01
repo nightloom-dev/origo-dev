@@ -11,6 +11,7 @@ use noid_tx::experimental_object::{OPENING_BYTES, ObjectError, ObjectOpening};
 use serde_json::Value;
 
 use crate::receipt::file_bytes;
+use crate::template::recognise;
 
 const MAGIC: &[u8] = b"NOIDOBJ3";
 const FORMAT: &str = "parano1d-contract";
@@ -87,11 +88,12 @@ fn facts(opening: &ObjectOpening) -> ContractFacts {
             parties.push(party);
         }
     }
+    let template = recognise(opening);
     ContractFacts {
         address: opening.root().to_bech32(),
-        template: None,
+        template: template.as_ref().map(|known| known.name.into()),
         parties,
-        unlock_height: None,
+        unlock_height: template.and_then(|known| known.unlock_height),
         rules: rules(opening),
     }
 }
