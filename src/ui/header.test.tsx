@@ -13,6 +13,7 @@ const CLEARED = 'That looks like a secret key. It is cleared.';
 beforeEach(() => {
   // jsdom has no media queries and does not scroll.
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('scrollTo', vi.fn());
   Element.prototype.scrollIntoView = vi.fn();
   window.history.replaceState(null, '', '/app/');
   localStorage.clear();

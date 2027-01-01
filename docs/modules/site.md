@@ -45,7 +45,8 @@ src/contracts, src/ui.
   contract, its receipt and the recovery details of a vote on `#contract`; a frozen proof on `#proof`; a vault file on
   `#portfolio`, where it waits for its password. What is neither a receipt nor a contract is tried as a frozen proof. It never
   gets into the page address or the storage by itself. A receipt that was kept and then removed is forgotten on the way to
-  another screen.
+  another screen. The receipts screen can name the one it shows but does not keep with `hold`; the shell gives it back as
+  `file`.
 - The shell checks a file to learn its kind. `#receipts` gets the bytes and checks them again; `#contract` and `#proof` get the
   result.
 - Only `src/app` may import the document screens and pass them in.

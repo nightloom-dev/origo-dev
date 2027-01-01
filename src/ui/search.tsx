@@ -14,11 +14,13 @@ const MAX_KEY_DIGITS = 256;
 /** What the page says about a text. `to` is a place in the page, or the bytes of a file that was pasted as text. */
 type Answer =
   | { kind: 'ways' }
+  | { kind: 'drop' }
   | { kind: 'secret' }
   | { kind: 'found'; what: string; to: string | Uint8Array }
   | { kind: 'not'; why: string };
 
 const WAYS: Answer = { kind: 'ways' };
+const DROP: Answer = { kind: 'drop' };
 const SECRET: Answer = { kind: 'secret' };
 
 function recognize(text: string): Answer {
@@ -40,6 +42,8 @@ function recognize(text: string): Answer {
 export interface SearchHandle {
   /** Writes a text into the field and says what it is, for a text that came with the address of the page. */
   ask(text: string): void;
+  /** Says that a file can be dropped, as long as one is held over the page. */
+  invite(over: boolean): void;
   /** Reads a file that was dropped on the page. */
   read(file: File): Promise<void>;
 }
@@ -66,8 +70,13 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
   const closed = useRef(0);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
-  // It stays while the track closes.
   const [answer, setAnswer] = useState(WAYS);
+  // A file held over the page covers the answer and does not replace it: the reader may take the file away again.
+  const [over, setOver] = useState(false);
+  const current = over ? DROP : open ? answer : null;
+  // It stays while the track closes.
+  const [shown, setShown] = useState(WAYS);
+  if (current && current !== shown) setShown(current);
 
   const show = (next: Answer) => {
     turn.current++;
@@ -89,6 +98,7 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
     field.current?.blur();
   };
 
+  /** Answers whether the page said no. */
   const give = async (load: () => Promise<Uint8Array>) => {
     const asked = ++turn.current;
     const before = closed.current;
@@ -101,10 +111,14 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
       reportError(error);
       no = { kind: 'not', why: 'That did not work.' };
     }
-    if (asked !== turn.current) return;
+    if (asked !== turn.current) return false;
     // The new screen closes the answers by itself, often before `openFile` is done. The field is emptied all the same.
     if (!no) leave();
-    else if (before === closed.current) show(no);
+    else if (before === closed.current) {
+      show(no);
+      return true;
+    }
+    return false;
   };
   // A field of one line joins the lines of a phrase into one word, so what is pasted or dropped is looked at before that.
   const guard = (e: SyntheticEvent, from: DataTransfer) => {
@@ -114,16 +128,23 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
     show(SECRET);
   };
   const read = async (file: File) => {
+    let refused = true;
     if (file.size > MAX_FILE) show({ kind: 'not', why: 'This file is too big for a receipt or a contract. Nothing was sent anywhere.' });
-    else await give(async () => new Uint8Array(await file.arrayBuffer()));
+    else refused = await give(async () => new Uint8Array(await file.arrayBuffer()));
+    // A file can be dropped far below the header, and the header does not always follow.
+    if (refused) window.scrollTo({ top: 0 });
   };
   const go = async (to: string | Uint8Array) => {
-    if (typeof to !== 'string') return give(async () => to);
+    if (typeof to !== 'string') return void (await give(async () => to));
     leave();
     if (location.hash === to) dispatchEvent(new Event('hashchange'));
     else location.hash = to;
   };
-  useImperativeHandle(ref, () => ({ ask, read }));
+  const take = (file: File) => {
+    close(); // what was said before is not about this file
+    return read(file);
+  };
+  useImperativeHandle(ref, () => ({ ask, invite: setOver, read: take }));
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     const active = document.activeElement;
@@ -217,8 +238,8 @@ export function Search({ ref, offline, open: openFile, before, children }: Searc
         }}
       />
       <div ref={finder}>
-        <Track open={open} id="finder" back={false} what={answer}>
-          <Found answer={answer} go={go} pick={() => picker.current?.click()} />
+        <Track open={current !== null} id="finder" back={false} what={shown}>
+          <Found answer={shown} go={go} pick={() => picker.current?.click()} />
         </Track>
       </div>
     </>
@@ -244,6 +265,11 @@ function Found({ answer, go, pick }: { answer: Answer; go: (to: string | Uint8Ar
   }
   return (
     <div className="found-it" role="status">
+      {answer.kind === 'drop' && (
+        <p className="statement" data-ink="device">
+          Drop it anywhere. Your device reads it here.
+        </p>
+      )}
       {answer.kind === 'secret' && (
         <>
           <p className="statement" data-ink="device">

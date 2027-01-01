@@ -286,6 +286,22 @@ describe('the sum', () => {
     expect(document.activeElement).toBe(button('All together'));
   });
 
+  test('is not asked for again once the last address is removed after a failure', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    keep([A, 'Savings']);
+    let answer: Outcome<AddressResult> = holds(A, 5);
+    const { user, tip } = open(async () => answer);
+    await said('Your only place holds this much NOID.');
+    answer = fail('server_down');
+    vi.advanceTimersByTime(31_000);
+    await act(async () => tip(tipAt(101n)));
+    await screen.findByRole('button', { name: 'Ask again' });
+    await user.click(button('Savings'));
+    await user.click(button('Remove'));
+    await said('You watch no address yet.');
+    expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull();
+  });
+
   test('follows new blocks, but not more often than every 30 seconds', async () => {
     vi.useFakeTimers({ toFake: ['performance'] });
     keep([A, 'Savings']);

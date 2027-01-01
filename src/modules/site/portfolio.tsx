@@ -214,7 +214,7 @@ export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { v
   };
   // It stays while the addresses are asked again, and the focus with it.
   const asked = watch.every(({ address }) => seen.answers.has(address));
-  const missing = asked && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
+  const missing = watch.length > 0 && asked && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
   const kept = [
     [watch.length, 'address', 'addresses'], [lists.contracts.length, 'contract', 'contracts'], [lists.receipts.length, 'receipt', 'receipts'],
   ] as const;
