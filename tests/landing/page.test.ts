@@ -3,13 +3,19 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'vite';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { startLanding } from '../../src/modules/landing';
+import { browser } from './stage';
 
 const html = await readFile('index.html', 'utf8');
 let page: Document;
 beforeEach(() => {
   page = new DOMParser().parseFromString(html, 'text/html');
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 const text = (selector: string) => page.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
@@ -46,10 +52,12 @@ describe('the words of the landing page', () => {
 });
 
 test('with scripts the first scene stands alone, and the sheet follows it', () => {
-  startLanding(page);
+  browser();
+  const stop = startLanding(page);
   expect(page.querySelector('.stage')?.classList.contains('on')).toBe(true);
   const shown = [...page.querySelectorAll('.stage section:not(.dry)')].map((scene) => scene.classList[0]);
   expect(shown).toEqual(['hero']);
+  stop();
 });
 
 describe('the built page', () => {
