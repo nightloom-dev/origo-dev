@@ -3,17 +3,12 @@
 // The page has no checker inside, so it does not claim a check: anybody can change a page on a disk. Its words stay olive,
 // and it says how to check the number again. There is no script in it, and its own policy forbids every request.
 import type { FrozenResult } from '../contracts';
+import { base64 } from './base64';
 import { formatCount, formatDate, formatMany, formatNoid, formatTime } from './format';
 import { home, plate, provenOf, trustWords, wholeNoid } from './frozen';
 import { CAVEAT_TEXT } from './text';
 
 const FONT = '/fonts/archivo-latin-wght-normal.woff2';
-
-const base64 = (bytes: Uint8Array) => {
-  let text = '';
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text);
-};
 
 // The letters are the same for every page. Fetched ahead, they are there when the network is not.
 let letters: Promise<string> | undefined;
@@ -49,10 +44,9 @@ ${STYLE}</style>
 <body>
 <main>
   <div class="words"><h1>${places.length === 1 ? 'The page says this address' : 'The page says these places'}
-held this much NOID.</h1><p>The device that saved it
+held ${sum ? 'this much NOID' : formatNoid(total)}.</h1><p>The device that saved it
 checked it on that block.</p></div>
-  <div class="number">${number(sum, 'wide', 1376, 288)}${number(sum, 'thin', 358, 128)}</div>
-  <dl>
+${sum ? `  <div class="number">${number(sum, 'wide', 1376, 288)}${number(sum, 'thin', 358, 128)}</div>\n` : ''}  <dl>
 ${[fact('Sum', noid(total)), fact('Block', formatCount(block.height), block.hash), fact('Date', formatDate(block.time), formatTime(block.time)), fact('State root', stateRoot), fact('Checked', trustWords(trust).join(' '))].join('\n')}
   </dl>
   <h2>Where it lay. The names are the words of whoever saved the page.</h2>
@@ -76,6 +70,7 @@ h1, h2 { font: inherit; }
 h2 { margin: 56px 0 16px; }
 .words p { padding-left: 32px; }
 .number { margin: 30px 0 32px; }
+.words + dl { margin-top: 32px; }
 svg { display: block; width: 100%; height: auto; fill: #7a7a00; }
 .thin { display: none; }
 dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 32px; }

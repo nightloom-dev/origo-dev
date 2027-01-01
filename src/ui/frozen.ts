@@ -40,8 +40,11 @@ export function plate(text: string, room: number, h: number): string {
   }).join('');
 }
 
-/** The whole NOID of an amount, for the big number. The exact sum stands below it. */
-export const wholeNoid = (micro: bigint) => formatCount(micro / 1_000_000n);
+/**
+ * The whole NOID of an amount, for the big number. The exact sum stands below it. `null` under one NOID: a big zero would
+ * say that nothing was there, so no number is drawn and the headline names the exact sum.
+ */
+export const wholeNoid = (micro: bigint) => micro < 1_000_000n ? null : formatCount(micro / 1_000_000n);
 
 /** Where other people find this app. */
 export const home = () => location.origin + location.pathname;

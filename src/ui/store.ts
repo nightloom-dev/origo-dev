@@ -1,5 +1,6 @@
 // What the reader keeps here: addresses with notes, contracts and receipts. It stays in this browser and is sent nowhere.
 // There is no key among it: anything that looks like one is dropped on the way in and on the way out.
+import { base64 } from './base64';
 import { readInput } from './readInput';
 
 const KEY = 'origo-1';
@@ -71,7 +72,7 @@ export function createStore(): Store {
       if ([...(more.contracts ?? []), ...(more.receipts ?? [])].some(({ file }) => file.length > MAX_FILE)) return 'too_large';
       refresh();
       const next = clean({ ...lists, ...more });
-      const text = JSON.stringify(next, (_, value) => (value instanceof Uint8Array ? encode(value) : value));
+      const text = JSON.stringify(next, (_, value) => (value instanceof Uint8Array ? base64(value) : value));
       let kept: Kept = 'kept';
       try {
         localStorage.setItem(KEY, text);
@@ -135,7 +136,7 @@ function watched({ address, note }: Record<string, unknown>): [string, Watched] 
 function keptFile({ file: raw, note }: Record<string, unknown>): [string, KeptFile] | null {
   const file = typeof raw === 'string' ? decode(raw) : raw;
   if (!(file instanceof Uint8Array) || file.length > MAX_FILE || readInput(file).kind === 'secret') return null;
-  return [encode(file), { file, note: noteOf(note) }];
+  return [base64(file), { file, note: noteOf(note) }];
 }
 
 /** A secret in a note costs the note, not the address it stands by. */
@@ -144,8 +145,6 @@ function noteOf(note: unknown): string {
 }
 
 const fields = (raw: unknown) => (typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {});
-
-const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
 
 function decode(text: string): Uint8Array | null {
   try {
