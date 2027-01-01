@@ -31,7 +31,7 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
     const follow = () => {
       const next = window.location.hash;
       // A secret in the page address must not stay in the history of the browser.
-      if (looksSecret(next)) {
+      if (looksSecret(routeText(next))) {
         window.history.replaceState(null, '', '#/');
         setNotice(SECRET_NOTICE);
         setHash('#/');
@@ -102,8 +102,11 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
       return;
     }
     setNotice('');
-    setAttempt((count) => count + 1);
-    window.location.hash = ADDRESS_ROUTE + address;
+    // A new hash mounts the screen by itself. Only the same address again needs a new attempt,
+    // otherwise the address still on the screen would be checked once more.
+    const next = ADDRESS_ROUTE + address;
+    if (window.location.hash === next) setAttempt((count) => count + 1);
+    else window.location.hash = next;
   }
 
   const address = routeAddress(hash);
@@ -150,6 +153,14 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
       {hash === DOCUMENT_ROUTE && file && <FileResult outcome={file.outcome} screen={documents} />}
     </main>
   );
+}
+
+/** What follows the route in the page address, as a person wrote it: the browser encodes spaces. */
+function routeText(hash: string): string {
+  // Not decodeURIComponent: it throws on a stray "%", and secrets are plain ASCII.
+  return hash
+    .replace(/^#\/?(address\/)?/, '')
+    .replace(/%([0-9a-f]{2})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
 }
 
 function routeAddress(hash: string): string | null {

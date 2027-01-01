@@ -69,6 +69,18 @@ describe('address', () => {
     screen.getByText('The server may have left coins out.');
   });
 
+  test('after another is checked once each', async () => {
+    const other = `o1${'p'.repeat(58)}`;
+    const { engine, user } = open();
+    await user.type(field(), `${ADDRESS}{Enter}`);
+    await heading('Verified on this device');
+    await user.clear(field());
+    await user.type(field(), `${other}{Enter}`);
+    await screen.findByText(other);
+    await heading('Verified on this device');
+    expect(engine.checkAddress.mock.calls).toEqual([[ADDRESS], [other]]);
+  });
+
   test('says when the server reports a newer tip and the block is old', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW * 1000 });
     window.history.replaceState(null, '', `#/address/${ADDRESS}`);
@@ -141,8 +153,12 @@ describe('secrets', () => {
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
   });
 
-  test('in the page address are removed from it', async () => {
-    window.history.replaceState(null, '', `#/address/${'c0'.repeat(32)}`);
+  test.each([
+    ['64 hex digits', 'c0'.repeat(32)],
+    ['a phrase of words', 'abandon ability able about above absent absorb abstract absurd abuse access accident'],
+  ])('%s in the page address are removed from it', async (_, secret) => {
+    // The URL of the page encodes the spaces of a phrase.
+    window.history.replaceState(null, '', `#/address/${secret}`);
     const { engine } = open();
     await screen.findByText(SECRET);
     expect(window.location.hash).toBe('#/');
