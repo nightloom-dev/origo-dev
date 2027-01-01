@@ -132,7 +132,9 @@ def bd_env(profile):
 TRANSIENT = re.compile(r"circuit breaker|connection refused|connection reset|broken pipe|i/o timeout|"
                        r"bad connection|invalid connection|unexpected EOF|timeout|no route to host|"
                        r"server has gone away|lost connection|gate unavailable", re.I)
-REVOKED = "запуск отозван или просрочен: остановись, больше ничего не пиши и не пушь"
+REVOKED = ("запуск отозван или просрочен: остановись, больше ничего не пиши и не пушь. Новую сессию диспетчер запускает сам, "
+           "человека об этом не проси")
+BACKGROUND = "background"  # text of a `beat`: the turn is over, a background task of the session is not
 
 
 def gate(r, path, body=None, timeout=75):
