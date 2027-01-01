@@ -141,12 +141,16 @@ type TrackProps = {
   open: boolean;
   /** The class of its kind: `proof`, `extra`. */
   name?: string;
+  /** For the `aria-controls` of what opens it. */
+  id?: string;
+  /** `false`: whoever closes it says where the focus goes. */
+  back?: boolean;
   /** Pass it while the track is closed too: it stays in sight until the track has closed. Each opening starts it anew. */
   children: ReactNode;
 };
 
 /** A track opens between two others, and what stands below gives way. When it closes, the focus goes back to what opened it. */
-export function Track({ open, name, children }: TrackProps) {
+export function Track({ open, name, id, back: returns = true, children }: TrackProps) {
   const place = useRef<HTMLDivElement>(null);
   const opener = useRef<Element>(null);
   const [was, setWas] = useState(false);
@@ -174,11 +178,11 @@ export function Track({ open, name, children }: TrackProps) {
     opener.current = null;
     // The reader may have gone elsewhere, then the focus is not taken from there.
     const lost = document.activeElement === document.body || el.contains(document.activeElement);
-    if (lost && back instanceof HTMLElement) back.focus();
-  }, [open]);
+    if (returns && lost && back instanceof HTMLElement) back.focus();
+  }, [open, returns]);
 
   return (
-    <div ref={place} className={['track', name, open && 'open'].filter(Boolean).join(' ')} inert={!open}>
+    <div ref={place} id={id} className={['track', name, open && 'open'].filter(Boolean).join(' ')} inert={!open}>
       <div>{turn > 0 && <Fragment key={turn}>{children}</Fragment>}</div>
     </div>
   );

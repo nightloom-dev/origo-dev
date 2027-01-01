@@ -22,7 +22,7 @@ Being built in this order; the names are fixed, so screens can be planned agains
 | `inkOf(status)` | the ink of a status; black only for `verified` |
 | `Words`, `Action`, `CopyAction`, `Choice`, `Field`, `Track` | sentences and controls |
 | `Sheet` | the sheet of a screen: said, found, number, facts, proof, groups of rows |
-| `Header`, `Search`, `Mark` | menu, search with its answers, logo |
+| `Header`, `Mark` | menu with the search and its answers inside; logo |
 | `readInput` | tells an address, a file, a secret and unknown text apart |
 | `createStore` | the `store` of the shell: watch list, contracts and receipts, only in this browser; secrets are dropped; `keep` says when a browser is full or a file is over 128 KiB; one call deletes all |
 | `HIDDEN` | places without a real source: the menu, the search and the router skip them |
@@ -66,7 +66,19 @@ redraws the inside; the same node stays until the number leaves the page.
 - `Choice` is controlled by `value`. An arrow goes to the next word and picks it.
 - `Field` gives `ref` and every other prop to its input. An error is a sentence beside it, written by the screen.
 - `Track` takes `open` and gives the focus back when it closes. Keep passing its children while it is closed, or they vanish
-  before it has closed. Escape belongs to the screen.
+  before it has closed. Escape belongs to the screen. With `back={false}` the focus is left to whoever closes it.
+
+### Header and search
+
+- `Header` is the whole `<header>`: `Mark`, the search and the menu without the places in `HIDDEN`. One per page. `at` is the word
+  of the open screen, `offline` changes what the field asks for.
+- `said` and `proven` are heights. The letters of `Mark` join when `proven` comes, so pass `null` while the first check is still
+  on the screen.
+- An address goes to `#address-…` by itself. Files and receipts pasted as text go to `open(bytes)`, never into the address of the
+  page. It opens the screen and answers nothing, or answers with the sentence that says why the page cannot use the file.
+- A secret is erased before React draws the field again, and is handed to nobody.
+- The `search` ref has `ask(text)` for a text from the address of the page, and `read(file)` for a file dropped on the page.
+- `/`, Escape and the arrows are handled here.
 
 ## Depends on
 
