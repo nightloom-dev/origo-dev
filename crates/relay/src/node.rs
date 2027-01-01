@@ -7,6 +7,7 @@ use axum::http::{Request, Uri, header};
 use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::TokioExecutor;
+use serde_json::{Value, json};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 // ponytail: one limit for every method, far above a proof or a terminal in hex; split by method if memory matters.
@@ -28,6 +29,16 @@ impl Node {
             client: Client::builder(TokioExecutor::new()).build_http(),
             url,
         }
+    }
+
+    /// Calls one method and returns its `result`, which is `null` when the node has nothing to give.
+    pub async fn call(&self, method: &str, params: Value) -> Result<Value, NodeDown> {
+        let request = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let answer = self.send(request.to_string().into_bytes()).await?;
+        serde_json::from_slice::<Value>(&answer)
+            .ok()
+            .and_then(|mut answer| answer.as_object_mut()?.remove("result"))
+            .ok_or_else(|| failed("no result in the answer"))
     }
 
     /// Sends one JSON-RPC request and returns the answer byte for byte, so no number in it loses precision.
@@ -57,7 +68,7 @@ impl Node {
 }
 
 /// Only a fixed text goes to the output: never an address or a body.
-fn failed(what: &'static str) -> NodeDown {
+pub(crate) fn failed(what: &'static str) -> NodeDown {
     eprintln!("relay: the node failed: {what}");
     NodeDown
 }
