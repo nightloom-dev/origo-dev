@@ -1,5 +1,5 @@
 import { vault } from './vault.js';
-import { Sheet, Film, OLIVE, ULTRAMARINE, PAPER, BEATS, LENGTH, ANSWER, PASS, SOAK, FALL, GONE, SWELL, clamp, part, stems } from './film.js';
+import { Sheet, Film, OLIVE, ULTRAMARINE, PAPER, BEATS, LENGTH, ANSWER, PASS, SOAK, FALL, GONE, SWELL, clamp, mix, part, stems } from './film.js';
 import './live.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -414,8 +414,10 @@ addEventListener('hashchange', () => {                     // another lie pasted
 
 const LAST = BEATS.length;
 const MARKS = BEATS.map(beats => beats.reduce((at, [ms]) => [...at, at.at(-1) + ms], [0]));        // where one beat ends and the next begins
-let here = 0, goal = 0, pace = 0, waiting = null;          // here: what the screen shows, see film.js. goal: where it is going. waiting: where next
+let here = 0, goal = 0, pace = 0;                          // here: what the screen shows, see film.js. goal: where it is going
+let rush = 0, haste = 0;                                   // a hand that pushes on: up to where the scene hurries, and how much it does so now
 let leap = '', gone = 0;                                   // a jump over many screens: out or in, and how far it is
+let came = 0, stands = -1e9;                               // from which side this screen was reached, and since when it stands
 
 // When every sentence takes its ink and when it gives it back: [who, comes from, stands at, leaves at, is gone at]
 const at = (scene, ms) => scene + ms / LENGTH[scene], away = (scene, ms = 170) => [scene, at(scene, ms)], stays = [LAST + 2, LAST + 2];
@@ -490,25 +492,25 @@ function leave() {                                         // the number is abou
 function play(dt) {
   if (leap) jump(dt); else run(dt);
   show();
-  if (waiting !== null && ready()) go(waiting);
+  if (here === goal && !leap) arrive();
   if (quiet && ready()) align();
   if (!here && !goal && !settled) animate(change);
   return leap || here !== goal;
 }
 function run(dt) {
-  const left = goal - here, way = Math.sign(left), far = Math.abs(left);
-  const want = way * Math.max(1, far ** .75);              // the next scene is already called: this one hurries, the last keeps its time
+  const left = goal - here, way = Math.sign(left), far = Math.abs(left), pushed = (rush - here) * way > 1e-6;
+  const want = way * (far > 1 ? far ** .75 : pushed && way < 0 ? 1.5 : 1);
   pace = pace * way <= 0 && Math.abs(pace) < .3 ? want : pace + (want - pace) * (1 - Math.exp(-dt / 60));
-  const then = still.matches ? goal : walk(here, pace * dt, far > 1);
+  haste += ((far > 1 || pushed) - haste) * (1 - Math.exp(-dt / 90));
+  const then = still.matches ? goal : walk(here, pace * dt);
   here = (goal - then) * way <= 1e-6 ? goal : clamp(then, 0, LAST);
-  if (here === goal) pace = 0;
 }
-function walk(from, ms, hurry) {                           // goes along the beats. Nobody waits for a beat on the way back, or when already called further
+function walk(from, ms) {                                  // goes along the beats. Nobody waits for a beat on the way back, or with a hand that pushes on
   const way = Math.sign(ms);
   for (let left = Math.abs(ms), n = 0; left > 1e-4 && n < 9; n++) {
     const scene = clamp(Math.floor(way > 0 ? from + 1e-7 : from - 1e-7), 0, LAST - 1), marks = MARKS[scene], t = (from - scene) * LENGTH[scene];
     const i = way > 0 ? marks.findLastIndex((m, i) => i < marks.length - 1 && m <= t + .01) : marks.findLastIndex(m => m < t - .01);
-    const [there, back] = BEATS[scene][Math.max(0, i)], rate = there / (way < 0 || hurry ? back : there), room = (way > 0 ? marks[i + 1] - t : t - marks[Math.max(0, i)]) / rate;
+    const [there, fast, back] = BEATS[scene][Math.max(0, i)], rate = way < 0 ? there / back : mix(1, there / fast, haste), room = (way > 0 ? marks[i + 1] - t : t - marks[Math.max(0, i)]) / rate;
     const time = Math.min(left, room);
     from += way * time * rate / LENGTH[scene];
     left -= time;
@@ -523,19 +525,35 @@ function jump(dt) {                                        // a long way is not 
   if (leap === 'in' && gone >= 1) leap = '';
 }
 function go(to, soon) {
-  waiting = null;
   if (to === goal) return;
   if (!here && !goal) leave();
-  goal = to;
+  [came, rush, goal] = [Math.sign(to - goal), here, to];
   if (!leap && !still.matches && (soon || Math.abs(to - here) > 2.3)) [leap, gone, pace] = ['out', 0, 0];
   animate(play);
 }
-function step(way) {                                       // a scene that is called too early waits until the one before has shown what it is about
-  const to = clamp(goal + way, 0, LAST), early = !ready() && (leap === 'in' || way === Math.sign(goal - here));
-  if (to === goal) return;
-  if (early) waiting = to; else go(to);
+function arrive() {
+  [pace, haste, stands] = [0, 0, performance.now()];
+  if (goal === LAST) setTimeout(() => { if (quiet && ready()) align(); }, LOOK + 20);
 }
-function ready() {                                         // whoever has seen the first beat may go on: the answer then comes faster
+
+// A finished screen belongs to the reader: only a push that is made while it stands there takes it away, and only when there
+// was time to see it. A push into a running scene says "go on": the scene comes to its answer at once, and at its end it
+// stops all the same. Nothing is remembered, so the page never leaves by itself. Whoever turns back need not wait.
+// How long a screen has to stand before it can go, in ms. A hand that has rested means this screen: a glance is enough.
+// A busy hand has to take a look, one that never stops a longer look.
+const REST = 1000, GLANCE = 600, LOOK = 1200, GAZE = 1600;
+const stood = () => performance.now() - stands;
+const enough = (way, time = idle > REST ? GLANCE : LOOK) => way !== came || stood() > time * (way < 0 ? .4 : 1);
+function step(way) {
+  if (leap) return;
+  if (here === goal || way !== came) {
+    if (enough(way)) go(clamp(goal + way, 0, LAST));
+    return;
+  }
+  const scene = Math.floor(here), answer = scene + ANSWER[scene] / LENGTH[scene];
+  rush = way < 0 ? goal : here < answer - 1e-6 ? answer : scene + 1;
+}
+function ready() {                                         // the scroll position is put in line when a scene is well on its way, or a jump is over
   if (leap || here === goal) return !leap;
   const way = Math.sign(goal - here), scene = way > 0 ? goal - 1 : goal, t = (here - scene) * LENGTH[scene], first = BEATS[scene][0][0];
   return way > 0 ? t > .7 * first : t < .4 * first;
@@ -543,11 +561,12 @@ function ready() {                                         // whoever has seen t
 
 // ---- gestures
 
-// One gesture is one scene: its first pixels start the scene, the rest of it changes nothing. Nothing is blocked.
+// One gesture is one scene: its first pixels start the scene, the rest of it changes nothing, see step(). Nothing is blocked.
 // The page scrolls as usual under a picture that stands still, and when the hand is quiet, the scroll position is put
 // in line with the screen that is shown. Nobody can see that. Under the last screen the page is an ordinary sheet.
 // hand: what moves the page. wheel, touch, keys, far (a jump), or nothing: the scrollbar or the browser itself.
 let hand = '', called = false, free = false, from = 0, seen = 0, quiet = true, hush = 0, fingers = 0, moved = false;       // from: where the gesture began
+let idle = 0, active = -1e9;                               // how long the hand had rested before this push, and when it pushed last
 const stride = () => stage.getBoundingClientRect().height;
 const park = i => Math.round(i < LAST ? i * stride() : main.offsetHeight - stride());       // the last screen waits at the end of its room: the sheet begins right there
 const main = $('main'), below = (y = scrollY) => y > park(LAST) + 2;
@@ -555,7 +574,7 @@ const zoomed = () => window.visualViewport?.scale > 1.01;
 
 function gesture(by) {                                     // seen, not scrollY: the page may have moved before anybody tells us about the wheel
   const end = park(LAST);
-  free = here === LAST && goal === LAST && !leap;
+  free = here === LAST && goal === LAST && !leap && enough(1);
   if (free && by !== 'far' && seen < end - 1) scrollTo({ top: seen = end, behavior: 'instant' });       // whoever goes on pushing at the last screen comes to the sheet
   [hand, called, from, moved] = [by, below(seen), seen, true];
   listen();
@@ -571,12 +590,13 @@ function listen() {
   hush = setTimeout(() => { if (fingers) return; quiet = true; if (ready()) align(); }, hand === 'keys' ? 300 : 130);
 }
 function align(anew) {                                     // while somebody writes, a phone keeps the field above its keypad
-  const y = park(goal), writing = !anew && finger.matches && document.activeElement?.tagName === 'INPUT';
+  const early = goal === LAST && (here !== goal || !enough(1));             // the last screen keeps the sheet away until it has been seen
+  const y = park(goal) - (early ? stride() : 0), writing = !anew && finger.matches && document.activeElement?.tagName === 'INPUT';
   hand = '';
   if (Math.abs(scrollY - y) > 1 && !writing && !zoomed() && (anew || goal !== LAST || !below())) scrollTo({ top: y, behavior: 'instant' });
 }
 const nearest = () => clamp(Math.round(scrollY / stride()), 0, LAST);
-function restore() { here = goal = nearest(); seen = scrollY; }            // the browser came back to an old place: that screen just stands there
+function restore() { here = goal = nearest(); seen = scrollY; came = 0; }            // the browser came back to an old place: that screen just stands there
 
 // The sheet opens only from the last screen. Whoever flies there with strong pushes, or comes up from the sheet with one,
 // runs on the spot until the hand is quiet: nobody is thrown past the zero.
@@ -592,29 +612,40 @@ addEventListener('scroll', () => {
   if (!moved && performance.now() < 2500) { restore(); leave(); show(); }
   else if (hand === 'keys' && Math.abs(scrollY - from) > 8) call(Math.sign(scrollY - from));
   else if (!hand && nearest() !== goal && Math.abs(y - goal) > .5) go(nearest());
+  if (below(seen) && !below()) [came, stands] = [-1, performance.now()];        // back from the sheet: the last screen stands there again
   seen = scrollY;
   listen();
 }, { passive: true });
 
 // A wheel tells nothing about fingers. A new push shows as a pause, a turn, or a stream that swells again after it had
-// run dry. Whoever is still pushing when the scene has come to its end, gets the next one.
-const push = { at: -1e9, last: -1e9, way: 0, sum: 0, peak: 0, low: 1e9, slow: 1e9 };
+// run dry. Whoever does not stop pushing makes a new push every 700 ms, and on a finished screen as soon as it has been seen.
+// What goes on by itself is no push: a stream that has lost half of its speed, a free wheel whose notches come later and
+// later, fingers that rest on the trackpad, tremble and creep.
+const push = { at: -1e9, last: -1e9, gap: 0, n: 0, way: 0, sum: 0, peak: 0, top: 0, low: 1e9, slow: 1e9 };
 addEventListener('wheel', e => {
   if (e.ctrlKey) return;                                   // that is a zoom
-  const p = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1), way = Math.sign(e.deltaY), t = e.timeStamp;
+  const p = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1), way = Math.sign(e.deltaY), t = e.timeStamp, gap = t - push.last;
   if (below(seen)) push.at = t;                            // in the sheet nobody waits for a scene: the time counts from the last screen on
   const age = t - push.at;
-  const speed = p * 16 / clamp(t - push.last, 16, 200);    // a busy page gets several events as one: the step is long, the speed is not
-  const pause = t - push.last > 200, turn = way && way !== push.way && p > 3;
-  const again = age > 250 && p > 2 * push.low + 12 && speed > 2 * push.slow + 12;
-  const on = age > 700 && here === goal && p > .4 * push.peak;
-  push.last = t;
+  const speed = p * 16 / clamp(gap, 16, 200);              // a busy page gets several events as one: the step is long, the speed is not
+  const later = push.n > 3 && gap > 1.05 * push.gap && gap < 2.5 * push.gap, pause = gap > (later ? 1000 : 200);
+  const turn = way && way !== push.way && (p > 3 || push.sum < -12);
+  const again = age > 250 && p > 2 * push.low + 12 && speed > 2 * push.slow + 12, fresh = pause || turn || again;
+  idle = t - active;
+  const on = age > 700 && speed > .5 * push.top && (here !== goal || enough(way, GAZE));
+  Object.assign(push, { last: t, gap });
   if (!p) return;
-  if (pause || turn || again || on) { gesture('wheel'); Object.assign(push, { at: t, way, sum: 0, peak: 0, low: 1e9, slow: 1e9 }); }
-  push.sum += p;
+  if (fresh) Object.assign(push, { n: 0, top: 0 });
+  if (fresh || on) { gesture('wheel'); Object.assign(push, { at: t, way, sum: 0, peak: 0, low: 1e9, slow: 1e9 }); }
+  push.n++;
+  push.sum = push.sum * Math.exp(-gap / 300) + p * way * push.way;
   push.peak = Math.max(push.peak, p);
+  push.top = Math.max(push.top, speed);
   if (p < .6 * push.peak) Object.assign(push, { low: Math.min(push.low, p), slow: Math.min(push.slow, speed) });
-  if (push.sum > 16) call(push.way);
+  if (push.sum > 16) {
+    call(push.way);
+    if (speed > .5 * push.top) active = t;                 // the hand itself, not the run-out of a flick
+  }
   hand = 'wheel';
   listen();
 }, { passive: true });
@@ -622,6 +653,7 @@ addEventListener('wheel', e => {
 const swipe = { x: 0, y: 0, way: 0 };
 addEventListener('touchstart', e => {
   fingers = e.touches.length;
+  idle = performance.now() - active;
   gesture('touch');
   Object.assign(swipe, { x: e.touches[0].clientX, y: e.touches[0].clientY, way: 0 });
 }, { passive: true });
@@ -634,13 +666,17 @@ addEventListener('touchmove', e => {
   Object.assign(swipe, { x, y, way });
   call(way);
 }, { passive: true });
-for (const end of ['touchend', 'touchcancel']) addEventListener(end, e => { fingers = e.touches.length; listen(); }, { passive: true });
+for (const end of ['touchend', 'touchcancel']) addEventListener(end, e => { fingers = e.touches.length; if (swipe.way) active = performance.now(); listen(); }, { passive: true });
 
 addEventListener('keydown', e => {
   if (e.defaultPrevented || e.ctrlKey || e.altKey || document.activeElement?.tagName === 'INPUT') return;
   const end = { End: LAST, Home: 0 }[e.key] ?? (e.metaKey ? { ArrowDown: LAST, ArrowUp: 0 }[e.key] : undefined);
   if (end !== undefined) { gesture('far'); go(end); }
-  else if (/^(Page|Arrow| )/.test(e.key) && (!e.repeat || here === goal)) gesture('keys');
+  else if (/^(Page|Arrow| )/.test(e.key)) {
+    idle = performance.now() - active;
+    active = performance.now();
+    gesture('keys');
+  }
 });
 
 let tall = 0, room = 0;                                    // the height of one screen and of all of them
