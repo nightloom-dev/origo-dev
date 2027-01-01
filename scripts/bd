@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""bd with this machine's env and reliable writes. Use instead of bare `bd` — no `eval hydrate env` needed.
+
+  scripts/bd <any bd arguments>
+
+- Env (BEADS_ACTOR, Dolt user/host) comes from ~/.config/longhaul/machine.toml, so bd never runs as
+  someone else's Dolt user.
+- Network hiccups to the Dolt server are retried.
+- `create` and `comment` are not blindly retried (that would duplicate): after a failure the wrapper
+  checks whether the write landed; after a success it reads the record back. A write that did not land
+  exits non-zero with a clear message instead of being lost silently.
+- In a cloud session there is no bd: the same command goes to the gate on the VPS, which runs it.
+- While a dispatcher works, the lead does not take a module's task itself without a reason (`by_lead`).
+"""
+import argparse
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lhlib import (TRANSIENT, bd_call, bd_env, bd_json, cloud_run, dispatcher_running, load_profile,  # noqa: E402
+                   meta_of)
+
+
+def call(p, args, tries=1):
+    return bd_call(p, args, timeout=120, tries=tries, cwd=None)  # a relative --body-file is the caller's
+
+
+def emit(out, err):
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+
+
+def positional(args, start):
+    """First argument after `start` that is not a flag or a flag's value."""
+    skip = False
+    for a in args[start:]:
+        if skip:
+            skip = False
+        elif a.startswith("-"):
+            skip = "=" not in a and a not in ("--json",)
+        else:
+            return a
+    return None
+
+
+def landed_issue(p, title, actor):
+    data, _ = bd_json(p, "list", "--title-contains", title[:60], "--all", "-n", "20", "--sort", "created")
+    since = datetime.now(timezone.utc) - timedelta(minutes=10)
+    for i in data or []:
+        ts = i.get("created_at") or ""
+        if i.get("title") == title and i.get("created_by") in (actor, None) and ts and \
+                datetime.fromisoformat(ts.replace("Z", "+00:00")) >= since:
+            return i["id"]
+    return None
+
+
+def landed_comment(p, issue, text, actor):
+    data, _ = bd_json(p, "comments", issue)
+    return any(c.get("text", "").strip() == text.strip() and c.get("author") in (actor, None) for c in (data or [])[-5:])
+
+
+def lead_alone(p, args):
+    """Why this `update` is refused: the lead takes a module's task away from a working dispatcher and gives no reason;
+    "" — it is fine. One lead writing code in turn leaves every slot idle, and a rule in a prompt did not stop it."""
+    if args[:1] != ["update"]:
+        return ""
+    ap = argparse.ArgumentParser(prog="bd update", add_help=False, allow_abbrev=False)
+    ap.add_argument("--set-metadata", action="append", default=[])
+    ap.add_argument("-s", "--status", default="")
+    ap.add_argument("--claim", action="store_true")
+    a, rest = ap.parse_known_args(args[1:])
+    new = dict(x.partition("=")[::2] for x in a.set_metadata)
+    if not (a.claim or a.status in ("in_progress", "review", "approved") or new.get("dispatch") == "0"):
+        return ""
+    role = cloud_run().get("role") or os.environ.get("LONGHAUL_ROLE") or "lead"
+    if role != "lead" or not (cloud_run() or dispatcher_running()):
+        return ""
+    for tid in [x for x in rest if re.fullmatch(r"\w[\w.]*-[\w.-]+", x)]:
+        t = (bd_json(p, "show", tid)[0] or [{}])[0]
+        meta = {**meta_of(t), **new}
+        if any(l.startswith("module:") for l in t.get("labels") or []) and str(meta.get("dispatch")) != "1" \
+                and t.get("issue_type") not in ("epic", "gate", "message", "decision") and not meta.get("by_lead"):
+            return f"""bd: {tid} — задача модуля, её ведёт диспетчер: открытую возьмёт сам за минуту. Себе не бери — пока ты пишешь
+код один, слоты простаивают.
+- Чего-то не хватает — допиши карточку; правит те же строки, что другая, — `scripts/bd dep add {tid} <id>`.
+- Код уже начат — коммит, push, освободи ветку (`git checkout --detach`) и отдай вместе с ней:
+  `scripts/bd update {tid} -s in_progress --set-metadata dispatch=1 --set-metadata branch=<ветка>` (готов — `-s review`).
+- Всё же сам: правка до 20 строк — добавь `--set-metadata by_lead=small` (больше `land` не посадит); человек велел
+  вести тебе, скелет M0, решение по ADR — `--set-metadata by_lead="<его слова или номер ADR>"`, причину увидят люди."""
+    return ""
+
+
+def main(args):
+    p = load_profile()
+    no = lead_alone(p, args)
+    if no:
+        print(no, file=sys.stderr)
+        return 1
+    actor = bd_env(p).get("BEADS_ACTOR", "")
+    cmd = args[0] if args else ""
+    if cmd == "create":
+        title = positional(args, 1)
+        rc, out, err = call(p, args)
+        if rc != 0 and TRANSIENT.search(out + err) and title:
+            for n in range(3):
+                time.sleep(2 * 3 ** n)
+                found = landed_issue(p, title, actor)
+                if found:
+                    print(f"✓ Created issue: {found} — {title} (запись дошла, ответ потерялся в сети)")
+                    return 0
+                rc, out, err = call(p, args)
+                if rc == 0 or not TRANSIENT.search(out + err):
+                    break
+        emit(out, err)
+        if rc == 0:
+            m = re.search(r"Created issue:\s*(\S+)", out) or re.search(r'"id":\s*"([^"]+)"', out)
+            if m and bd_json(p, "show", m.group(1))[0] is None:
+                print(f"bd: {m.group(1)} не читается после создания — запись не дошла, повтори", file=sys.stderr)
+                return 1
+        return rc
+    if cmd in ("comment", "comments") and len(args) >= 3:
+        rest = args[2:] if cmd == "comments" and args[1] == "add" else args[1:]
+        issue = positional(rest, 0)
+        text = positional(rest, rest.index(issue) + 1) if issue else None
+        rc, out, err = call(p, args)
+        if rc != 0 and TRANSIENT.search(out + err) and issue and text:
+            for n in range(3):
+                time.sleep(2 * 3 ** n)
+                if landed_comment(p, issue, text, actor):
+                    print(f"✓ комментарий в {issue} дошёл (ответ потерялся в сети)")
+                    return 0
+                rc, out, err = call(p, args)
+                if rc == 0 or not TRANSIENT.search(out + err):
+                    break
+        emit(out, err)
+        if rc == 0 and issue and text and not landed_comment(p, issue, text, actor):
+            print(f"bd: комментарий в {issue} не читается после записи — повтори", file=sys.stderr)
+            return 1
+        return rc
+    rc, out, err = call(p, args, tries=3)
+    emit(out, err)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

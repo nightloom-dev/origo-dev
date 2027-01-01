@@ -1,0 +1,17 @@
+# Invariants
+
+A rule without an automated check does not belong here. Line format:
+`- **INV-N** <rule>. check: <check>`, where the check is
+`verify:<name>` (built into scripts/verify), `depcruise:<rule>` (a rule name in .dependency-cruiser.cjs),
+`test:<path>` (an architecture test) or `deny:<file>` (cargo-deny). `verify` fails on a rule without a check.
+
+- **INV-1** A worker branch does not change module paths of another machine (OWNERS). check: verify:owners
+- **INV-2** A worker branch does not change SPEC, ACCEPTANCE, verify, ADRs, deps.allow, contracts, CI. check: verify:protected-paths
+- **INV-3** Every dependency in the manifests is in deps.allow with an existing ADR. check: verify:deps-allowlist
+- **INV-4** AGENTS.md is at most 150 lines, docs stay within the character limits of `[limits]`. check: verify:size-limits
+- **INV-5** The number of tests does not drop against the base branch. check: verify:test-count
+- **INV-6** A module imports another module only through src/contracts. check: depcruise:no-cross-module
+- **INV-7** Contracts do not depend on modules. check: depcruise:contracts-are-leaves
+- **INV-8** There are no circular dependencies. check: depcruise:no-circular
+- **INV-9** Production code does not import tests. check: depcruise:no-test-imports-in-src
+- **INV-10** Commits are in English and follow Conventional Commits. check: verify:commits

@@ -1,0 +1,12 @@
+# Allowed dependencies: <package> <ADR-NNNN>
+# verify checks the manifests (package.json, Cargo.toml) against this list; the ADR file must exist.
+typescript ADR-0002
+@types/node ADR-0002
+eslint ADR-0002
+@eslint/js ADR-0002
+typescript-eslint ADR-0002
+dependency-cruiser ADR-0002
+vitest ADR-0002
+@playwright/test ADR-0002
+jscpd ADR-0002
+knip ADR-0002

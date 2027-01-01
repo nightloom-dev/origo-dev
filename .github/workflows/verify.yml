@@ -1,0 +1,37 @@
+name: verify
+# The full verify runs here on every push to any branch: a worker pushes after `verify --fast`, the reviewer and
+# scripts/land take the result by SHA (`scripts/hydrate ci`). main requires the "verify" check.
+# merge_group: GitHub's merge queue runs verify on main + the queued PRs (branches gh-readonly-queue/…, skipped on push).
+# Queue groups are never cancelled: a cancelled check is a red one, and the PR would drop out of the queue.
+on:
+  push:
+    branches-ignore: ['gh-readonly-queue/**']
+  merge_group:
+  workflow_dispatch:
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      LONGHAUL_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: gitleaks (secrets in the commits of the branch)
+        run: |
+          mkdir -p ~/.local/bin && echo ~/.local/bin >> "$GITHUB_PATH"
+          # version and sha256 are pinned: the archive is checked against the hash of release v8.30.1
+          curl -sSfL -o /tmp/gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz' | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C ~/.local/bin gitleaks
+      - name: Playwright browsers (only if e2e specs exist)
+        run: if ls e2e/*.spec.ts >/dev/null 2>&1; then npx playwright install --with-deps chromium; fi
+      - run: scripts/verify
