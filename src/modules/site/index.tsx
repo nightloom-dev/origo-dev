@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import type { DocumentResult, Engine } from '../../contracts';
-import { Header, createStore, type ScreenProps, type SearchHandle } from '../../ui';
+import { Header, base64, createStore, type ScreenProps, type SearchHandle } from '../../ui';
 import { AddressScreen } from './address';
 import { createChain } from './chain';
 import { FAILURE_TEXT } from './failure';
@@ -32,6 +32,8 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
   });
   // Files live in memory until the page is closed. They never get into its address or the storage by themselves.
   const [receipt, setReceipt] = useState<Uint8Array | null>(null);
+  /** The receipt the reader has removed from the list they keep. It is not shown to them again. */
+  const removed = useRef<Uint8Array>(undefined);
   const [contract, setContract] = useState<DocumentResult | null>(null);
   const [reading, setReading] = useState(false);
   const search = useRef<SearchHandle>(null);
@@ -46,7 +48,11 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     turn.current++; // the reader has gone on: a file that is still being checked does not call them back
     setReading(false);
     const place = placeOf(window.location.hash);
-    const change = () => setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
+    const change = () => {
+      setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
+      // Only on the way to another screen: a new file would take away what else the reader has open on this one.
+      setReceipt((last) => (last === removed.current ? null : last));
+    };
     if (place.at !== at && 'startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       // A transition that is skipped for a newer one is not an error.
       document.startViewTransition(() => flushSync(change)).ready.catch(() => {});
@@ -60,6 +66,19 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
+
+  useEffect(() => {
+    if (!receipt) return;
+    const id = base64(receipt);
+    const isKept = () => store.lists().receipts.some(({ file }) => base64(file) === id);
+    let kept = isKept();
+    return store.subscribe(() => {
+      const before = kept;
+      kept = isKept();
+      if (kept) removed.current = undefined;
+      else if (before) removed.current = receipt;
+    });
+  }, [store, receipt]);
 
   useLayoutEffect(() => {
     document.title = titleOf(at);

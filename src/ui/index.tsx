@@ -5,6 +5,7 @@ import { formatAge, formatCount, formatTime } from './format';
 import { inkOf } from './ink';
 import { CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
+export { base64 } from './base64';
 export { shares } from './cut';
 export { Action, Choice, CopyAction, Field, Track } from './controls';
 export { share, words } from './depth';

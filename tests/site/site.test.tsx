@@ -258,6 +258,23 @@ describe('file', () => {
     expect(localStorage).toHaveLength(1);
   });
 
+  test('with a payment that was kept and then removed does not come back', async () => {
+    const { user } = open();
+    drop();
+    await user.click(await screen.findByRole('button', { name: 'Keep it here' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await go('#lab');
+    await go('#receipts');
+    await screen.findByText(/You keep no receipts here/);
+    expect(screen.queryByRole('button', { name: 'Keep it here' })).toBeNull();
+    // The same file given again is a new wish to see it.
+    drop();
+    await screen.findByRole('button', { name: 'Keep it here' });
+    await go('#lab');
+    await go('#receipts');
+    await screen.findByRole('button', { name: 'Keep it here' });
+  });
+
   test('dropped on the Receipts screen takes the place of the one before', async () => {
     window.history.replaceState(null, '', '#receipts');
     const { engine } = open();
