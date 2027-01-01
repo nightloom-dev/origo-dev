@@ -1,7 +1,7 @@
 // The receipts of the reader. They are kept as files in this browser only and are checked anew each time the page opens.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type SyntheticEvent } from 'react';
 import { Action, Field, ProofAction, readInput, Sheet, type ScreenProps, type SheetProps } from '../../ui';
-import { type Answer, receiptRow, receiptView } from './receipt';
+import { type Answer, receiptRow, receiptView, same } from './receipt';
 
 type ReceiptsProps = ScreenProps & {
   /** A receipt that was dropped on the page or opened from the search. It is shown, and kept only when the reader says so. */
@@ -20,8 +20,6 @@ const EMPTY: SheetProps = {
   found: 'Paste one below,\nor drop its file on the page.',
   big: { number: '0', mine: true },
 };
-
-const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 export function ReceiptsScreen({ engine, tip, store, file = null }: ReceiptsProps) {
   const { receipts } = useSyncExternalStore(store.subscribe, store.lists);
