@@ -16,7 +16,7 @@ export { useNow } from './now';
 export { BigNumber, SmallNumber, type NumberHandle } from './number';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
-export { Search, type SearchHandle } from './search';
+export type { SearchHandle } from './search';
 export { createStore } from './store';
 export { Words } from './words';
 
