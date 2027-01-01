@@ -27,3 +27,6 @@ contracts for the JSON of a slot proof; the vendored `noid_poseidon2b` to read a
 - Addresses and IP addresses are not logged.
 - The node refuses requests with `Origin`.
 - `getSlotProof` needs a node built from the pinned commit: the last release does not have it.
+- `deploy/` starts a node and the relay with Docker Compose. A restarted container gets a new network namespace and would leave the
+  relay in the old one, so `run-node.sh` restarts the node inside its container.
+- The commit in `deploy/node.Dockerfile` follows `vendor/upstream.json`; a test compares them.
