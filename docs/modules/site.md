@@ -8,7 +8,7 @@
 ## Purpose
 
 The app at `/app/`: the shell and the screens Check, Address, Portfolio, Lie lab and Frozen proof. Name and Vaults are carried
-over but hidden.
+over but hidden: nothing tells us names, funds, exchanges, pools or votes yet.
 
 ## Public API
 
@@ -36,3 +36,8 @@ src/contracts, src/ui.
   storage by itself. A receipt that was kept and then removed is forgotten on the way to another screen.
 - The shell checks a file to learn its kind. `#receipts` gets the bytes and checks them again; `#contract` gets the result.
 - Only `src/app` may import the document screens and pass them in.
+- Name (`name.tsx`) and Vaults (`vaults.tsx`, one file for each tab in `vaults/`) get all their data as props and ask nobody.
+  They are not in `SCREENS`, so they are not in the build either, and their addresses open Check. To show one: find a source,
+  record it in the assumptions, pass its answer and its checks in, take the word out of `HIDDEN` and add the screen to `SCREENS`.
+  A part of Vaults without a source has no tab. A tab is a part of the page address, and changing it must not remount the screen.
+- `seen.ts` holds what such a screen knows about its data: how each check ended, the block, what it rests on. Black is `isBlack`.

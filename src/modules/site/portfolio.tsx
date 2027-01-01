@@ -1,22 +1,21 @@
 // How much do I have? Every address the reader watches.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import type { Trust } from '../../contracts';
 import {
-  Action, CopyAction, Field, ProofAction, Sheet, formatAge, formatAmount, formatCount, formatDay, formatMany, formatNoid, formatTook, readInput,
+  Action, CopyAction, Field, ProofAction, Sheet, formatAge, formatAmount, formatCount, formatMany, formatNoid, formatTook, readInput,
   shortAddress, shortRoot, useNow, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
 } from '../../ui';
 import { sure, words } from '../../ui/depth';
 import { REASON_TEXT, STATUS_TEXT } from '../../ui/text';
 import { FAILURE_TEXT } from './failure';
 import { atOneBlock, createPlaces, isVerified, newest, type Answer, type Seen } from './places';
+import { MICRO, isStale, rooted, wholeNoid } from './seen';
 
 type Lists = ReturnType<ScreenProps['store']['lists']>;
 type Place = Lists['watch'][number];
 
 const ALL = 'all';
 const LONGEST_NOTE = 24;
-const MICRO = 1_000_000n;
 // This device cannot read the whole state yet, so there is no choice of a full check and the sentence says what is open.
 const FAST = { full: false, whole: 0, size: '' };
 const CHECKING = words(false, '', FAST);
@@ -25,11 +24,7 @@ const FULL = 'This browser has no room left. Nothing was changed.';
 
 const isSecret = (text: string) => readInput(text).kind === 'secret';
 const nameOf = ({ address, note }: Place) => note || shortAddress(address);
-/** The drawn number has no fraction. The exact amount stands among the facts. */
-const wholeNoid = (micro: bigint) => formatCount(micro / MICRO);
 const coinsOf = (answer?: Answer) => (answer?.ok && isVerified(answer) ? answer.value.coins.facts : null);
-/** The server is behind a block that is known here, or the last check failed: what was proven may be over. */
-const isStale = ({ lost, behind }: Seen) => lost !== null || behind > 0n;
 /** The server named no coins. Only the whole state could prove that there are none. */
 const isEmpty = (answer?: Answer) => answer?.ok === true && answer.value.coins.reason === 'no_coins_named';
 
@@ -38,13 +33,6 @@ function whyNot(answer: Answer): string {
   if (!answer.ok) return answer.code === 'server_down' ? 'The server does not answer.' : FAILURE_TEXT[answer.code];
   const { reason, status } = answer.value.coins;
   return reason ? REASON_TEXT[reason] : `${STATUS_TEXT[status]}.`;
-}
-
-function rooted(trust: Trust | null, height: bigint): string {
-  const block = `belongs to block ${formatCount(height)}`;
-  if (trust?.kind === 'history_step') return `${block}, checked from block 0`;
-  if (trust) return `${block}, checked from block ${formatCount(trust.height)}: a checkpoint signed by ${trust.publisher} on ${formatDay(trust.publishedAt, true)}`;
-  return block;
 }
 
 type Said = Pick<SheetProps, 'said' | 'saidInk' | 'found' | 'foundInk'>;

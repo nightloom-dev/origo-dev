@@ -7,8 +7,8 @@ import {
   type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow,
 } from '../../ui';
 import { FAILURE_TEXT } from './failure';
+import { MICRO, wholeNoid } from './seen';
 
-const MICRO = 1_000_000n;
 /** The network can still replace this many of its newest blocks. */
 const TIP_BLOCKS = 18n;
 const NOTE_LENGTH = 80;
@@ -132,7 +132,7 @@ function judged({ coins: verdict, trust, serverTip }: AddressResult, { chosen, k
       : one ? 'Your device checked its path\nto the state root.'
       : words(true, count === 1 ? 'the slot' : count === 2 ? 'both slots' : `all ${formatCount(count)} slots`, DEPTH),
     note,
-    big: { number: whole(amount), label: formatNoid(amount), proven, share: one || !proven ? 0 : share(true, 0, DEPTH) },
+    big: { number: wholeNoid(amount), label: formatNoid(amount), proven, share: one || !proven ? 0 : share(true, 0, DEPTH) },
     stale: late > 0n,
     facts: [
       { name: 'Amount', text: formatNoid(amount), ink },
@@ -142,16 +142,13 @@ function judged({ coins: verdict, trust, serverTip }: AddressResult, { chosen, k
     ],
     proof,
     rows: nothing ? undefined : [
-      { id: ALL, name: 'Everything', number: whole(held.total), ink, bare: true, cells: [{ text: formatMany(count, 'slot'), ink: 'grey' }, '', ''] },
+      { id: ALL, name: 'Everything', number: wholeNoid(held.total), ink, bare: true, cells: [{ text: formatMany(count, 'slot'), ink: 'grey' }, '', ''] },
       ...held.coins.map((coin): SheetRow => ({
-        id: String(coin.slotIndex), name: `Slot ${formatCount(coin.slotIndex)}`, number: whole(coin.value), ink, bare: true, cells: [formatNoid(coin.value), '', ''],
+        id: String(coin.slotIndex), name: `Slot ${formatCount(coin.slotIndex)}`, number: wholeNoid(coin.value), ink, bare: true, cells: [formatNoid(coin.value), '', ''],
       })),
     ],
   };
 }
-
-/** The big digits are whole NOID. The exact amount stands among the facts and in every row. */
-const whole = (micro: bigint) => formatCount(micro / MICRO);
 
 /** What the blocks rest on. A checkpoint is the word of whoever signed it. */
 const chainFact = (trust: Trust, proven: boolean): { text: string; ink: 'proven' | 'server' } =>
