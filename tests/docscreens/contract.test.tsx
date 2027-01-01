@@ -37,6 +37,8 @@ const SCHEDULE = { least: 5, most: 2_000_000, state1: 490_000 };
 const RECURRING = terms('recurring_payment', [B, B, A], PAYS, SCHEDULE, [0, 2_000_000, 0, 2880]);
 const TRANCHES = terms('tranche_vesting', [A, A, A], PAYS, SCHEDULE, [0, 2_000_000, 0, 2880]);
 
+const budget = (template: string | null) => terms(template, [B, C, A], PAYS, { least: 5, most: 2_000_000, state0: 10_000_000, state1: 489_000 }, [486_120, 0, 0, 10_000_000, 2880]);
+
 function coins(status: Status, reason: Reason | null = null, height = CLOSED, trust: Trust | null = CHECKPOINT): AddressResult {
   const facts = status === 'verified' ? { address: ADDRESS, total: 138_000_500_000n, coins: [{ slotIndex: 7, creationId: 1n, value: 138_000_500_000n }] }
     : reason === 'no_coins_named' ? { address: ADDRESS, total: 0n, coins: [] } : null;
@@ -188,9 +190,9 @@ describe('the terms in plain words come from the rules', () => {
       `${KEY}, as often as it wants, only to o1dddddd…dddddd. At least 1 NOID stays inside each time.`],
     ['allowance_wallet to anyone', allowance([...PAYS, 'any_payout_recipient'], 0), 'What is left opens', 'Who gets it then?', 'The recovery key', 'Yes, the spending key',
       `${KEY}, as often as it wants, to anyone.`],
-    ['period_budget', terms('period_budget', [B, C, A], PAYS, { least: 5, most: 2_000_000, state0: 10_000_000, state1: 489_000 }, [486_120, 0, 0, 10_000_000, 2880]),
+    ['period_budget', budget('period_budget'),
       'What is left opens', 'Who gets it then?', 'The recovery key', 'Yes, the spending key',
-      `${KEY}, only to o1dddddd…dddddd, and no more than 10 NOID in each 2 880 blocks (about 1 day), fees included. It starts at block 486 120. At least 0.000005 NOID stays inside each time.`],
+      `${KEY}, only to o1dddddd…dddddd, and no more than 10 NOID in one window of 2 880 blocks (about 1 day), fees included. The first window starts at block 486 120. The first payment after a window has ended starts a new one, with the whole sum again. At least 0.000005 NOID stays inside each time.`],
     ['recurring_payment', RECURRING, 'What is left opens', 'Who gets it then?', 'The payer', 'Yes, the payee',
       'Only before block 508 000: the payee, o1eeeeee…eeeeee, can take 2 NOID once in 2 880 blocks (about 1 day), next from block 490 000. At least 0.000005 NOID stays inside each time.'],
     ['tranche_vesting', TRANCHES, 'What is left opens', 'Belongs to', 'The owner', 'No',
@@ -242,6 +244,13 @@ describe('the terms in plain words come from the rules', () => {
     ]);
   });
 
+  test('an unknown contract whose program moves the counters is not said to stay as it is', () => {
+    show(budget(null), coins('verified'));
+    expect(page()).toContain('add0, state0, state0, one, always, 486120bytes 10 to 41');
+    expect(screen.queryByText('Can the terms change?')).toBeNull();
+    expect(page()).not.toMatch(/cannot|nobody can|another address/i);
+  });
+
   test('the rules of a known contract are on the page too', () => {
     show(VAULT, null);
     expect(row('recovery_authority')).toEqual([A, 'bytes 570 to 601']);
@@ -266,7 +275,7 @@ describe('the screen', () => {
     const view = render(<ContractScreen {...props} tip={tip} file={file} />);
     const loading = page();
     await settle();
-    return { checkDocument, store, loading, retip: (next: TipResult) => view.rerender(<ContractScreen {...props} tip={next} file={file} />) };
+    return { checkDocument, store, loading, retip: (next: TipResult | null, other = file) => view.rerender(<ContractScreen {...props} tip={next} file={other} />) };
   }
 
   test('until the device has answered nothing is said about the terms', async () => {
@@ -286,6 +295,42 @@ describe('the screen', () => {
     await open({ ok: true, value: contract(VAULT, coins('verified')) }, { tip: tipAt(CLOSED + 30n) });
     expect(words('.found')).toBe('Your device knows a later block. The server is 30 blocks behind.');
     expect(black()).toEqual([]);
+  });
+
+  const at = (height: bigint): Outcome<DocumentResult> => ({ ok: true, value: contract(VAULT, coins('verified', null, height)) });
+  const behind = (blocks: number) => {
+    expect(words('.found')).toBe(`Your device knows a later block. The server is ${blocks} blocks behind.`);
+    expect(black()).toEqual([]);
+  };
+
+  test('asked again, the server is measured by what is proven by then, and can be asked until it has caught up', async () => {
+    const { checkDocument, retip } = await open({ ok: true, value: contract(VAULT, null) }, { tip: tipAt(CLOSED) });
+    retip(tipAt(CLOSED + 100n));
+    checkDocument.mockResolvedValueOnce(at(CLOSED + 50n)).mockResolvedValueOnce(at(CLOSED + 100n));
+    await press('Check it again');
+    behind(50);
+    await press('Check it again');
+    expect(words('.found')).toBe('Your device read the terms. Nobody can change them.');
+    expect(told('Inside')[1]).toBe('proven');
+    expect(screen.queryByRole('button', { name: 'Check it again' })).toBeNull();
+  });
+
+  test('a second file on the same screen is measured by what is proven by then', async () => {
+    const { checkDocument, retip } = await open(at(CLOSED), { tip: tipAt(CLOSED) });
+    retip(tipAt(CLOSED + 100n));
+    checkDocument.mockResolvedValueOnce(at(CLOSED + 50n));
+    retip(tipAt(CLOSED + 100n), new Uint8Array([4, 5]));
+    await settle();
+    behind(50);
+  });
+
+  test('a block proven by the answer before counts too', async () => {
+    const { checkDocument, retip } = await open(at(CLOSED + 30n));
+    checkDocument.mockResolvedValueOnce(at(CLOSED));
+    retip(null, new Uint8Array([4, 5]));
+    await settle();
+    behind(30);
+    expect(words('.big .sr')).toBe('21 645 blocks');
   });
 
   test('without coins a proven tip still gives the count and the date, in olive', async () => {

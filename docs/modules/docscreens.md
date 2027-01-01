@@ -31,7 +31,7 @@ src/contracts, src/ui.
 - A receipt that holds by itself and its block in the main chain are two verdicts. Without the second one nothing is
   black and the words "verified" and "confirmed" are not on the page.
 - The check asks the server for block headers, so the screen does not say that nobody is asked.
-- An unknown contract is shown as its rules, without a guess about its purpose.
+- An unknown contract is shown as its rules, without a guess about its purpose or about whether its terms can change.
 - Nothing on the Developers screen is typed in by hand that can be read: the size and the SHA-256 are counted from the
   `.wasm` the page loads, the commit comes from `vendor/upstream.json`. Its commands and examples run in the tests.
 - `forgeries.ts` lists forgeries of the Rust tests. A test compares both, so change them together.
@@ -39,6 +39,8 @@ src/contracts, src/ui.
   Every phrase is made from the rules, and the byte numbers are the real places in the 699 bytes.
 - The terms alone are never `verified`: they have no block. The page of a contract is black only when the coins at the
   address made from the terms are `verified` and their block is not older than one this device knew before it asked.
+  That block is kept with every question, so a second check and a second file are measured anew. A late answer can be
+  asked for again.
 - `coins: null` is "not checked". `no_coins_named` is "the server named no coins". Neither is zero or "empty".
 - Blocks left are counted from the newest proven block. Without one the height is the server's, the sentence says so and
   there is no date.

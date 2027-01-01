@@ -1,14 +1,20 @@
 // One contract: when it opens, who gets it then, and who can take something before that.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { DocumentResult } from '../../contracts';
+import type { BlockRef, DocumentResult } from '../../contracts';
 import { Action, CopyAction, ProofAction, Sheet, shortAddress, useNow, type ScreenProps } from '../../ui';
 import { type Answer, same } from './receipt';
-import { contractView, type ContractView } from './terms';
+import { contractView, newest, provenBlock, type ContractView } from './terms';
 
 type ContractProps = ScreenProps & {
   /** A contract that was dropped on the page or opened from the search. Without one the last contract of the portfolio is shown. */
   file?: Uint8Array | null;
 };
+
+/** One question to the engine, and the newest block this device had proven before it. A block that comes later does not make the answer a late one. */
+interface Question {
+  file: Uint8Array | null;
+  known: BlockRef | null;
+}
 
 const REFUSED = { until_closed: 'Kept until you close this page', full: 'No room left', too_large: 'It is too large to keep' };
 
@@ -17,21 +23,25 @@ export function ContractScreen({ engine, tip, store, file = null }: ContractProp
   // Taking it out of the portfolio does not take it off the page.
   const [last] = useState(() => contracts[0]?.file ?? null);
   const shown = file ?? last;
-  // What was proven before the server was asked. A block that comes later does not make its answer a late one.
-  const [known] = useState(tip?.block.status === 'verified' ? tip.block.block?.height ?? 0n : 0n);
-  const [turn, setTurn] = useState(0);
-  const [checked, setChecked] = useState<{ file: Uint8Array; turn: number; answer: Answer } | null>(null);
-  const answer = checked?.file === shown && checked?.turn === turn ? checked.answer : null;
+  const proven = provenBlock(tip?.block);
+  const [asked, setAsked] = useState<Question>({ file: shown, known: proven });
+  const [checked, setChecked] = useState<{ asked: Question; answer: Answer } | null>(null);
+  const ask = () => {
+    const before = checked?.answer?.ok && checked.answer.value.kind === 'contract' ? checked.answer.value.coins?.coins : null;
+    setAsked({ file: shown, known: newest(asked.known, proven, provenBlock(before)) });
+  };
+  if (asked.file !== shown) ask();
+  const answer = checked?.asked === asked ? checked.answer : null;
   const now = useNow();
 
   useEffect(() => {
-    if (!shown) return;
+    if (!asked.file) return;
     let here = true;
-    void engine.checkDocument(shown).then((outcome) => {
-      if (here) setChecked({ file: shown, turn, answer: outcome });
+    void engine.checkDocument(asked.file).then((answer) => {
+      if (here) setChecked({ asked, answer });
     });
     return () => { here = false; };
-  }, [engine, shown, turn]);
+  }, [engine, asked]);
 
   if (!shown) {
     return <Sheet said="No contract is open." saidInk="grey" found={'Drop its file on the page,\nand your device reads the terms.'} />;
@@ -43,11 +53,12 @@ export function ContractScreen({ engine, tip, store, file = null }: ContractProp
     const kept = store.keep({ contracts: mine ? others : [{ file: shown, note: '' }, ...others] });
     if (kept !== 'kept' && !(mine && kept === 'until_closed')) throw { said: REFUSED[kept] };
   };
-  const view = contractView(answer, { tip, known, now });
-  const settled = answer?.ok && (answer.value.kind !== 'contract' || !answer.value.verdict.facts || answer.value.coins?.coins.status === 'verified');
+  const view = contractView(answer, { tip, known: asked.known, now });
+  // Terms that could be read wait for proven coins from a server that is not behind.
+  const settled = answer?.ok && (!view.read || view.read.ink === 'proven');
   return (
     <Contract view={view}>
-      {answer && !settled && <Action label="Check it again" run={() => setTurn(turn + 1)} />}
+      {answer && !settled && <Action label="Check it again" run={ask} />}
       {view.read && <Action id="mine" label={mine ? 'Take it out of my portfolio' : 'Add it to my portfolio'} run={toggle} />}
     </Contract>
   );
@@ -55,7 +66,7 @@ export function ContractScreen({ engine, tip, store, file = null }: ContractProp
 
 /** A contract that is already checked, without the file it came in. */
 export function CheckedContract({ result }: { result: DocumentResult }) {
-  return <Contract view={contractView({ ok: true, value: result }, { tip: null, known: 0n, now: useNow() })} />;
+  return <Contract view={contractView({ ok: true, value: result }, { tip: null, known: null, now: useNow() })} />;
 }
 
 function Contract({ view: { read, ...sheet }, children }: { view: ContractView; children?: ReactNode }) {

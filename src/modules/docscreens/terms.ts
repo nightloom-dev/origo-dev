@@ -14,8 +14,8 @@ export type ContractView = SheetProps & { read?: { address: string; ink: Ink; ro
 
 interface Around {
   tip: TipResult | null;
-  /** The height this device had proven before it asked about the coins. A server below it is behind. */
-  known: bigint;
+  /** The newest block this device had proven before it asked about the coins. A server below it is behind. */
+  known: BlockRef | null;
   now: bigint;
 }
 
@@ -58,17 +58,14 @@ export function contractView(answer: Answer, around: Around): ContractView {
 
 function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract' }>, facts: ContractFacts, { tip, known, now }: Around): ContractView {
   // The device makes the address out of the terms. All they lack then is a block, and coins proven at that address bring one.
-  const answer = coins?.coins, seen = answer?.status === 'verified' ? answer.block : null;
-  const late = seen && seen.height < known ? known - seen.height : 0n;
+  const answer = coins?.coins, seen = provenBlock(answer);
+  const late = seen && known && seen.height < known.height ? known.height - seen.height : 0n;
   const proven = seen !== null && !late, ink = proven ? 'proven' : 'server';
   const plain = wordsOf(facts), inside = insideOf(answer, now, ink);
 
   const row = (id: string, name: string, text: string, source: string): SheetRow =>
     ({ id, still: true, name, nameInk: 'grey', ink, cells: [{ text, span: 3 }, { text: source, ink: 'grey' }] });
   const insideRow = row('inside', 'What is inside?', inside.text, inside.source);
-  const changeRow = row('change', 'Can the terms change?', plain?.counts
-    ? 'The rules cannot. Every payment moves the counters, so what is left goes on to a new address.'
-    : 'No. The address is made of them, so other terms would be another address.', 'the address');
 
   const shared = {
     note: [
@@ -86,13 +83,13 @@ function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract
   if (!plain) {
     return {
       ...shared, said: 'Origo does not know\nthis contract.', saidInk: 'grey', found: 'Your device read the rules.\nThey stand below as they are.',
-      facts: [inside.fact], read: read([insideRow, changeRow]),
+      facts: [inside.fact], read: read([insideRow]),
     };
   }
 
   const { opens, subject, early, fee } = plain, block = formatCount(opens);
   // Only a proven block gives a date. Without one the server says how far the chain is, and the sentence says so.
-  const last = newest(seen, tip?.block.status === 'verified' ? tip.block.block : null);
+  const last = newest(seen, known, provenBlock(tip?.block));
   const height = last?.height ?? coins?.serverTip ?? tip?.serverTip;
   const left = height === undefined ? null : opens > height ? opens - height : 0n;
   const when = last && left ? `about ${formatMoment(estimateTime(opens, last))}` : '';
@@ -120,12 +117,16 @@ function termsView({ verdict, coins }: Extract<DocumentResult, { kind: 'contract
       row('gets', 'Who gets it then?', `The ${plain.owner}, ${shortAddress(plain.to)}, and nobody else.`, place('recovery_recipient')),
       row('else', 'Can anyone else take it?', early.text, 'all 699 bytes'),
       row('fee', 'Is there a fee?', fee ? `At most ${formatNoid(fee)} for each call. It is paid out of what is inside.` : 'No. The terms allow none.', place('max_fee')),
-      changeRow,
+      row('change', 'Can the terms change?', plain.counts
+        ? 'The rules cannot. Every payment moves the counters, so what is left goes on to a new address.'
+        : 'No. The address is made of them, so other terms would be another address.', 'the address'),
     ]),
   };
 }
 
-const newest = (a: BlockRef | null, b: BlockRef | null) => (a && b ? (a.height > b.height ? a : b) : a ?? b);
+/** The block a proof has tied the verdict to. */
+export const provenBlock = (verdict?: Verdict<unknown> | null) => (verdict?.status === 'verified' ? verdict.block : null);
+export const newest = (...blocks: (BlockRef | null)[]) => blocks.reduce((a, b) => (a && b ? (a.height > b.height ? a : b) : a ?? b), null);
 
 /** What lies at the address. Coins nobody checked and coins the server did not name are neither zero nor "empty". */
 function insideOf(coins: AddressResult['coins'] | undefined, now: bigint, ink: 'proven' | 'server') {
@@ -200,7 +201,7 @@ function wordsOf({ template, rules }: ContractFacts): PlainWords | null {
       return say('What is left', 'recovery key', 'the spending key', `pay up to ${most} at a time, as often as it wants, ${whom}.${keeps}`);
     case 'period_budget':
       return say('What is left', 'recovery key', 'the spending key',
-        `pay up to ${most} at a time, ${whom}, and no more than ${formatNoid(inStep(3))} in each ${every(inStep(4))}, fees included. It starts at block ${formatCount(inStep(0))}.${keeps}`,
+        `pay up to ${most} at a time, ${whom}, and no more than ${formatNoid(inStep(3))} in one window of ${every(inStep(4))}, fees included. The first window starts at block ${formatCount(inStep(0))}. The first payment after a window has ended starts a new one, with the whole sum again.${keeps}`,
         { counts: true });
     case 'recurring_payment':
       return say('What is left', 'payer', 'the payee', `take ${most} once in ${every(inStep(3))}, ${next}.${keeps}`, { counts: true, nothing: none });
