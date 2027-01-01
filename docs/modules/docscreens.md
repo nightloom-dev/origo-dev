@@ -14,6 +14,8 @@ The Receipts, Contract and Developers screens, built on the sheet of `src/ui`.
 - `ReceiptsScreen`: `ScreenProps` and `file`, a receipt dropped on the page or opened from the search. It is shown at once
   and kept only when the reader says so.
 - `DocumentScreen`: one checked document. A payment receipt is drawn the same way as on the Receipts screen.
+- `DevelopersScreen`: `ScreenProps`. The line that brings our package into a program, how to build it, the forgeries the core
+  refuses, and what is still trusted. It uses only `tip`: for its measured time and for the checkpoint and its signer.
 
 ## Depends on
 
@@ -27,3 +29,6 @@ src/contracts, src/ui.
   black and the words "verified" and "confirmed" are not on the page.
 - The check asks the server for block headers, so the screen does not say that nobody is asked.
 - An unknown contract is shown as its rules, without a guess about its purpose.
+- Nothing on the Developers screen is typed in by hand that can be read: the size and the SHA-256 are counted from the
+  `.wasm` the page loads, the commit comes from `vendor/upstream.json`. Its commands and examples run in the tests.
+- `forgeries.ts` lists forgeries of the Rust tests. A test compares both, so change them together.
