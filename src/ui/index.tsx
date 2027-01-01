@@ -1,20 +1,83 @@
 // Shared pieces of every screen. No requests and no checks here.
 import type { ReactNode } from 'react';
-import type { Status } from '../contracts';
+import type { BlockRef, Caveat, Check, Reason, Status, Trust } from '../contracts';
+import { formatAge, formatCount, formatTime } from './format';
+import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
-const STATUS_TEXT: Record<Status, string> = {
-  verified: 'Verified on this device',
-  well_formed: 'Well formed, not confirmed by the chain',
-  unverified: 'Not verified',
-  rejected: 'Forged or damaged',
-};
+export { formatNoid } from './format';
+
+const OLD_BLOCK_SECONDS = 3600n;
+
+// The fields of a verdict, so a screen can spread one into the card.
+// A block is never shown without its age, so it cannot be passed without the current time.
+type VerdictCardProps = {
+  status: Status;
+  reason?: Reason | null;
+  checked?: Check[];
+  notChecked?: Caveat[];
+  trust?: Trust | null;
+  /** What was found, for example the coins. */
+  children?: ReactNode;
+} & (
+  | { block?: undefined; now?: bigint }
+  /** `now` is in seconds since the Unix epoch. */
+  | { block: BlockRef | null; now: bigint }
+);
 
 /** The result of a check and what it says. */
-export function VerdictCard({ status, children }: { status: Status; children?: ReactNode }) {
+export function VerdictCard({ status, reason, block, now, checked = [], notChecked = [], trust, children }: VerdictCardProps) {
   return (
     <section className={`verdict verdict-${status}`} aria-live="polite">
       <h2>{STATUS_TEXT[status]}</h2>
+      {reason && <p>{REASON_TEXT[reason]}</p>}
       {children}
+      {block && now !== undefined && <Block block={block} age={now - block.time} />}
+      {trust && <TrustNote trust={trust} />}
+      <List title="Computed on this device" items={checked.map((code) => CHECK_TEXT[code])} />
+      <List title="What this does not prove" items={notChecked.map((code) => CAVEAT_TEXT[code])} />
     </section>
+  );
+}
+
+function Block({ block, age }: { block: BlockRef; age: bigint }) {
+  return (
+    <>
+      <p>
+        Block {formatCount(block.height)}, {formatAge(age)}
+      </p>
+      <p>
+        <code style={{ overflowWrap: 'anywhere' }}>{block.hash}</code>
+      </p>
+      {age > OLD_BLOCK_SECONDS && (
+        <p className="warning">
+          <strong>This block is more than an hour old. Anything that happened after it is not shown here.</strong>
+        </p>
+      )}
+    </>
+  );
+}
+
+function TrustNote({ trust }: { trust: Trust }) {
+  if (trust.kind === 'history_step') {
+    return <p>The chain history is proven by HistoryStep up to block {formatCount(trust.height)}.</p>;
+  }
+  return (
+    <p>
+      Checkpoint at block {formatCount(trust.height)}, signed by {trust.publisher}, published {formatTime(trust.publishedAt)}.
+    </p>
+  );
+}
+
+function List({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h3>{title}</h3>
+      <ul>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </>
   );
 }
