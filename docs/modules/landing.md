@@ -14,10 +14,14 @@ The page for visitors at `/`: the scenes, the plain sheet below them and the fie
 `startLanding(document)`, called by `src/app/landing.ts`. It starts the page and returns a function that stops it: no
 listener, frame or timer is left. The markup is the static `index.html`.
 
-Until the scroll drives the film, `startLanding` runs the first scene only and lets the sheet follow right under it.
+The scroll only calls a scene, the scene keeps its own time. `take.ts` is that time: which screen is shown, where it goes and
+how fast. `scroll.ts` listens to the wheel, fingers, keys, focus and links, asks the take for a scene, and puts the scroll
+position in line when the hand is quiet. `words.ts` says when every sentence comes and goes. `index.ts` joins them: one
+canvas, one set of frames, one place that prints what follows from the take.
 
-`lie.ts` is that scene: its digits, hands, typing and opening. `lens.ts` gives the digit under the hand more room, `time.ts`
-holds the frames, `film.ts` prints. The true number of the example is read from `.truth` in the markup.
+`lie.ts` is the first scene: its digits, hands, typing and opening. It answers only while that scene is on the screen.
+`lens.ts` gives the digit under the hand more room, `time.ts` holds the frames, `film.ts` prints. The true number of the
+example is read from `.truth` in the markup.
 
 `live.ts` is the small live parts: the two fields for an address, the lost network, the amount of a lock, the line to copy.
 

@@ -51,12 +51,13 @@ describe('the words of the landing page', () => {
   });
 });
 
-test('with scripts the first scene stands alone, and the sheet follows it', () => {
+test('with scripts only the words of the first scene are printed at the start', () => {
   browser();
   const stop = startLanding(page);
   expect(page.querySelector('.stage')?.classList.contains('on')).toBe(true);
-  const shown = [...page.querySelectorAll('.stage section:not(.dry)')].map((scene) => scene.classList[0]);
+  const shown = [...page.querySelectorAll('.stage section')].filter((scene) => scene.querySelector('.words:not(.dry)')).map((scene) => scene.classList[0]);
   expect(shown).toEqual(['hero']);
+  expect(page.querySelector('main')?.style.height).toBe('');
   stop();
 });
 
