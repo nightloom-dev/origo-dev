@@ -4,6 +4,8 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
+use crate::node::NodeDown;
+
 #[derive(Debug, Clone, Copy)]
 pub enum ApiError {
     BadRequest,
@@ -26,11 +28,15 @@ impl IntoResponse for ApiError {
                 "method_not_allowed",
                 "the method is not on the list",
             ),
-            Self::NotFound => (StatusCode::NOT_FOUND, "not_found", "no such path"),
+            Self::NotFound => (
+                StatusCode::NOT_FOUND,
+                "not_found",
+                "no such block, range or path",
+            ),
             Self::TooLarge => (
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "too_large",
-                "the body is above the limit",
+                "the body or the range is above the limit",
             ),
             Self::NodeDown => (
                 StatusCode::BAD_GATEWAY,
@@ -43,5 +49,11 @@ impl IntoResponse for ApiError {
             Json(serde_json::json!({ "error": { "code": code, "message": message } })),
         )
             .into_response()
+    }
+}
+
+impl From<NodeDown> for ApiError {
+    fn from(_: NodeDown) -> Self {
+        Self::NodeDown
     }
 }

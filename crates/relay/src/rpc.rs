@@ -46,7 +46,7 @@ pub async fn handle(
         .map_err(|_| ApiError::TooLarge)?;
     let call = allowed_call(&body).ok_or(ApiError::MethodNotAllowed)?;
     let request = serde_json::to_vec(&call).map_err(|_| ApiError::MethodNotAllowed)?;
-    let answer = node.send(request).await.map_err(|_| ApiError::NodeDown)?;
+    let answer = node.send(request).await?;
     Ok(([(header::CONTENT_TYPE, "application/json")], answer).into_response())
 }
 
