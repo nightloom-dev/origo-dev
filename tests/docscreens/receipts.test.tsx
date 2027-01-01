@@ -84,15 +84,18 @@ describe('what one receipt says', () => {
     expect(page()).not.toMatch(/block 0|no server/i);
   });
 
-  test.each<[Reason, string, string]>([
-    ['block_mismatch', 'but the chain has another block.', '300 000, not in the main chain'],
-    ['no_verified_block', 'but its block is not checked.', '300 000, not checked'],
-  ])('well_formed with %s: holds by itself, its block is another matter, and all of it is a claim', (reason, but, block) => {
-    show(receipt('well_formed', reason));
+  test.each<[Reason, Trust | null, string, string, string]>([
+    ['block_mismatch', CHECKPOINT, 'but the chain has another block.', '300 000, not in the main chain',
+      'The chain has a different block at this height. Your device checked it, trusting nightloom for block 299 000. The receipt may come from a branch that lost.'],
+    ['no_verified_block', null, 'but its block is not checked.', '300 000, not checked', 'There is no checked block to compare with.'],
+  ])('well_formed with %s: holds by itself, its block is another matter, and all of it is a claim', async (reason, trust, but, block, why) => {
+    show(receipt('well_formed', reason, {}, trust));
     expect(words('.said')).toBe('The receipt says this much NOID was paid.');
     expect(words('.found')).toBe(`The receipt holds together, ${but}`);
     expect(fact('Block').textContent.replace(/\s+/g, ' ')).toBe(block);
     expect(fact('Paid to').getAttribute('data-ink')).toBe('server');
+    await press('Show the proof');
+    expect(words('.proof')).toContain(`Place of that block in the chain${why}`);
     expect(black()).toEqual([]);
     expect(page()).not.toMatch(/verified|confirmed|forg/i);
   });

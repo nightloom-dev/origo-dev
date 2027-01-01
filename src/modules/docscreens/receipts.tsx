@@ -140,7 +140,7 @@ export function ReceiptsScreen({ engine, tip, store, file = null }: ReceiptsProp
               onPaste={(e) => guard(e, e.clipboardData)}
               onDrop={(e) => guard(e, e.dataTransfer)}
             />
-            <button type="submit" className="act">Check it</button>
+            <Action type="submit" label="Check it" />
             <p role="status">{told}</p>
           </form>
         ),
