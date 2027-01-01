@@ -1,0 +1,16 @@
+/* The font and the inks. The app and the landing page share them. */
+
+@font-face {
+  font-family: Archivo;
+  src: url(/fonts/archivo-latin-wght-normal.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  --olive: #7a7a00;
+  --ultramarine: #2b2be0;
+  --both: #151500;                                         /* olive multiplied by ultramarine */
+  --grey: #6f6f6f;
+  --paper: #ffffff;
+}

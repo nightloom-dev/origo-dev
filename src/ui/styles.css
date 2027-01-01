@@ -6,24 +6,13 @@
 
    Here is what several screens share. A rule that only one screen needs lives with that screen. */
 
-@font-face {
-  font-family: Archivo;
-  src: url(/fonts/archivo-latin-wght-normal.woff2) format('woff2');
-  font-weight: 100 900;
-  font-display: block;
-}
+@import './inks.css';
 
 /* The script reads these two, so they have to come out as lengths, not as sums. */
 @property --stuck { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --below { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
 :root {
-  --olive: #7a7a00;
-  --ultramarine: #2b2be0;
-  --both: #151500;                                         /* olive multiplied by ultramarine */
-  --grey: #6f6f6f;
-  --paper: #ffffff;
-
   --top: env(safe-area-inset-top, 0px);                    /* a bar of the phone or of another app may lie over the page */
   --m: 32px;                                               /* the margin of the page */
   --col: 20%;                                              /* five columns, the same on every sheet */

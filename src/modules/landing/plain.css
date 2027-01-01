@@ -1,0 +1,20 @@
+/* Without scripts nothing can be printed or checked. The same words stand one under another, and all of them can be read. */
+
+main, .stage { height: auto; }
+.stage { position: static; overflow: visible; }
+.stage > header { position: relative; justify-content: flex-end; }
+canvas, .find, .on-ink, .agree, .ask, .number, .box, .pair, .seven, .five .line.server, .try, .address, .down { display: none !important; }
+
+.stage section, .stage .hero { position: static; height: auto; padding: 32px var(--margin); pointer-events: auto; }
+.stage :is(section, .device) { visibility: visible !important; }
+.stage section :is(h1, h2, .h2, .line, .says, .who, .lock, .more, .middle, .rows, .digit) { position: static; white-space: normal; }
+.stage :is(h1, h2, .h2) { margin: 0 0 12px -.05em; }
+.stage .whose, .stage .small, .stage .who { margin-top: 20px; }
+
+.rows, .rows a { height: auto; }
+.rows { margin-top: 20px; gap: 16px; }
+.rows a { display: block; padding: 0; white-space: normal; pointer-events: auto; }
+.rows .sr, .digit, .none h2 .sr { position: static; display: inline; width: auto; height: auto; clip-path: none; }
+.rows i { font-style: normal; color: var(--both); }
+.middle { display: block; text-align: left; }
+.when { margin: 0; width: auto !important; }
