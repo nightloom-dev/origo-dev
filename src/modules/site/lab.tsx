@@ -204,7 +204,7 @@ function GiveForm({ need, give, focus }: { need: Need; give: (more: Partial<Thin
     take(new Uint8Array(await file.arrayBuffer()));
   };
   return (
-    <form className="add" onSubmit={submit}>
+    <form className="add give" onSubmit={submit}>
       <Field
         id="real" hint={hint} thin={thin} autoFocus={focus} value={text} onChange={(e) => write(e.target.value)}
         onPaste={(e) => guard(e, e.clipboardData)} onDrop={(e) => guard(e, e.dataTransfer)}
@@ -231,7 +231,7 @@ function GiveForm({ need, give, focus }: { need: Need; give: (more: Partial<Thin
 /** The one server this page can ask. What it says about the last block is checked all the time. */
 function serverRow({ said, tip, last, online }: Live): SheetRow {
   const row = (says: string, ink: 'proven' | 'server' | 'device' | 'grey', number = '', took = ''): SheetRow => ({
-    id: 'server', href: '#check', name: window.location.host, nameInk: 'grey', ink: ink === 'proven' ? 'proven' : 'server',
+    id: 'server', still: true, name: window.location.host, nameInk: 'grey', ink: ink === 'proven' ? 'proven' : 'server',
     cells: [{ text: took, ink: 'grey' }, '', { text: says, ink }], number,
   });
   if (!online) return row('There is no network', 'grey');

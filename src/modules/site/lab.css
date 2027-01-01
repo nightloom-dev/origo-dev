@@ -2,3 +2,5 @@
 .inline { flex: 1; max-width: 40%; }
 @media (max-width: 959px) { .inline { max-width: none; } }
 @media (max-width: 699px) { .inline { flex-basis: 100%; } }
+/* The names of the lies stand right above it. */
+.give { padding-top: 16px; }
