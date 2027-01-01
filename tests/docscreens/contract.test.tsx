@@ -7,7 +7,8 @@ import { ContractScreen, DocumentScreen } from '../../src/modules/docscreens';
 import { createStore } from '../../src/ui';
 import { stubResizeObserver } from '../../src/ui/testing';
 
-const NOW = 1_798_761_600;
+/** The second of January in UTC, so the year is the same in every time zone. */
+const NOW = 1_798_848_000;
 const ADDRESS = `o1${'c'.repeat(58)}`;
 const A = `o1${'a'.repeat(58)}`;
 const B = `o1${'e'.repeat(58)}`;
@@ -98,12 +99,13 @@ describe('when it opens', () => {
     expect(words('.big .sr')).toBe('21 675 blocks');
     expect(told('Inside')).toEqual(['138 000.5 NOID', 'proven']);
     // 21 675 blocks of 30 seconds after the block of 23:59 UTC.
-    expect(row('When does it open?')).toEqual([expect.stringMatching(/^At block 508 000\. At a block every 30 seconds that is about 8 January, \d\d:\d\d, in 7 days 12 hours\.$/), 'bytes 602 to 609']);
+    expect(row('When does it open?')).toEqual([expect.stringMatching(/^At block 508 000\. At a block every 30 seconds that is about 9 January, \d\d:\d\d, in 7 days 12 hours\.$/), 'bytes 602 to 609']);
     expect(row('What is inside?')).toEqual(['138 000.5 NOID, proven at block 486 325, 1 minute ago.', '1 slot']);
     expect(words('.note')).toBe('Your device checked it, trusting nightloom for block 486 000. The server may have left coins out.');
     await press('Show the proof');
     expect(words('.proof')).toContain('Contract address against its rulesmade here out of the terms: o1cccccc…cccccc');
     expect(words('.proof')).toContain('Checkpointblock 486 000, signed by nightloom');
+    expect(words('.proof h3')).toBe('The file and the server say');
   });
 
   test('the block is already there: the other sentence and a zero', () => {
@@ -111,6 +113,12 @@ describe('when it opens', () => {
     expect(words('.said')).toBe('This lock is open. The NOID can go home.');
     expect(words('.big .sr')).toBe('0 blocks');
     expect(row('When does it open?')[0]).toBe('At block 508 000. Block 508 000 is already there.');
+  });
+
+  test('a day of another year is said with its year', () => {
+    show(VAULT, coins('verified', null, OPENS - 800n * 2880n));
+    expect(told('Opens')[0]).toMatch(/^about 1[12] March 2029, \d\d:\d\d$/);
+    expect(row('When does it open?')[0]).toMatch(/that is about 1[12] March 2029, \d\d:\d\d, in 800 days\.$/);
   });
 
   test('one block before it is still closed', () => {
@@ -194,7 +202,7 @@ describe('a file of a vote is the same page with the way back', () => {
     expect(words('.said')).toBe('This lock opens in this many blocks.');
     expect(words('.big .sr')).toBe('21 675 blocks');
     expect(told('Inside')).toEqual(['138 000.5 NOID', 'proven']);
-    expect(told('Opens')[0]).toMatch(/^about 8 January/);
+    expect(told('Opens')[0]).toMatch(/^about 9 January/);
     expect(told('Comes back to')).toEqual(['o1aaaaaa…aaaaaa', 'proven']);
     expect(words('.note')).toContain('trusting nightloom for block 486 000');
     expect(page()).not.toMatch(/block 0\b|no server/i);
@@ -216,7 +224,7 @@ describe('a file of a vote is the same page with the way back', () => {
     render(<DocumentScreen result={vote(coins('verified'))} />);
     const table = screen.getByRole('table', { name: 'How to get it back without any site' });
     expect([...table.querySelectorAll('th')].map((name) => flat(name.textContent))).toEqual(steps);
-    expect(row('Wait for block 508 000')[0]).toMatch(/^At a block every 30 seconds that is about 8 January/);
+    expect(row('Wait for block 508 000')[0]).toMatch(/^At a block every 30 seconds that is about 9 January/);
     expect(row('Press Withdraw / Return')[0]).toContain('What is inside goes to o1aaaaaa…aaaaaa, less the fee.');
     for (const name of ['Copy the block', 'Copy the contract', 'Copy the return address']) await press(name);
     expect(clipboard.writeText.mock.calls).toEqual([['508000'], [ADDRESS], [A]]);
@@ -321,9 +329,11 @@ describe('the terms in plain words come from the rules', () => {
     expect(page()).not.toMatch(/cannot|nobody can|another address/i);
   });
 
-  test('the rules of a known contract are on the page too', () => {
+  test('the rules of a known contract are on the page too', async () => {
     show(VAULT, null);
     expect(row('recovery_authority')).toEqual([A, 'bytes 570 to 601']);
+    await press('Show the proof');
+    expect(words('.proof h3')).toBe('The file says');
   });
 
   test('the bytes it names are where the number stands in a real file', () => {
@@ -373,6 +383,13 @@ describe('the screen', () => {
     expect(black()).toEqual([]);
   };
 
+  test('a server behind is said of an unknown contract too', async () => {
+    await open({ ok: true, value: contract(budget(null), coins('verified')) }, { tip: tipAt(CLOSED + 30n) });
+    expect(words('.said')).toBe('Origo does not know this contract.');
+    behind(30);
+    expect(screen.getByRole('button', { name: 'Check it again' })).toBeTruthy();
+  });
+
   test('asked again, the server is measured by what is proven by then, and can be asked until it has caught up', async () => {
     const { checkDocument, retip } = await open({ ok: true, value: contract(VAULT, null) }, { tip: tipAt(CLOSED) });
     retip(tipAt(CLOSED + 100n));
@@ -406,7 +423,7 @@ describe('the screen', () => {
   test('without coins a proven tip still gives the count and the date, in olive', async () => {
     const { checkDocument } = await open({ ok: true, value: contract(VAULT, null) }, { tip: tipAt(CLOSED) });
     expect(words('.said')).toBe('This lock opens in this many blocks.');
-    expect(told('Opens')[0]).toMatch(/^about 8 January/);
+    expect(told('Opens')[0]).toMatch(/^about 9 January/);
     expect(black()).toEqual([]);
     await press('Check it again');
     expect(checkDocument).toHaveBeenCalledTimes(2);

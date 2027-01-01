@@ -1,6 +1,6 @@
 // The receipts of the reader. They are kept as files in this browser only and are checked anew each time the page opens.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type SyntheticEvent } from 'react';
-import { Action, Field, ProofAction, readInput, Sheet, type ScreenProps, type SheetProps } from '../../ui';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { Action, Field, ProofAction, SECRET_TEXT, Sheet, type ScreenProps, type SheetProps } from '../../ui';
 import { type Answer, receiptRow, receiptView, same } from './receipt';
 
 type ReceiptsProps = ScreenProps & {
@@ -78,16 +78,9 @@ export function ReceiptsScreen({ engine, tip, store, file = null }: ReceiptsProp
     tell('');
   };
 
-  const write = (next: string) => {
-    const secret = readInput(next).kind === 'secret';
-    setText(secret ? '' : next);
-    tell(secret ? 'That looks like a secret key. It is cleared. Origo never needs one.' : '');
-  };
-  // A field of one line joins the lines of a phrase into one word, so what is pasted or dropped is looked at before that.
-  const guard = (e: SyntheticEvent, from: DataTransfer) => {
-    if (readInput(from.getData('text')).kind !== 'secret') return;
-    e.preventDefault();
-    write(from.getData('text'));
+  const write = (next: string, said = '') => {
+    setText(next);
+    tell(said);
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -134,9 +127,7 @@ export function ReceiptsScreen({ engine, tip, store, file = null }: ReceiptsProp
           <form className="add" onSubmit={add}>
             <Field
               id="new-receipt" hint="Paste a receipt, or drop its file anywhere on the page" thin="Paste a receipt"
-              value={text} onChange={(e) => write(e.target.value)}
-              onPaste={(e) => guard(e, e.clipboardData)}
-              onDrop={(e) => guard(e, e.dataTransfer)}
+              value={text} onChange={(e) => write(e.target.value)} onSecret={() => write('', SECRET_TEXT)}
             />
             <Action type="submit" label="Check it" />
             <p role="status">{told}</p>

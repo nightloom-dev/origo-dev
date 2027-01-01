@@ -72,6 +72,7 @@ describe('the verdict about the call and its block', () => {
     expect(told('Transaction')).toEqual(['b369d7…a7bf25', 'proven']);
     expect(page()).not.toMatch(/block 0\b|no server/i);
     await press('Show the proof');
+    expect(words('.proof h3')).toBe('The receipt says');
     expect(words('.proof')).toContain(`Contract${OLD}After the call${NEW}`);
     expect(words('.proof')).toContain('Contract call against its rulesholds');
   });

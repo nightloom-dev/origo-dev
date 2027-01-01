@@ -1,7 +1,7 @@
 // What a contract says on the sheet. Only data: the sheet draws it. Every phrase is made from the rules that were read.
 import type { AddressResult, BlockRef, ContractFacts, TipResult, Verdict, VotingFacts } from '../../contracts';
 import {
-  CAVEAT_TEXT, CHECK_TEXT, estimateTime, formatAge, formatCount, formatMany, formatMoment, formatNoid, formatSpan, formatTime,
+  CAVEAT_TEXT, CHECK_TEXT, estimateTime, formatAge, formatCount, formatDay, formatMany, formatMoment, formatNoid, formatSpan, formatTime,
   OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, shortAddress, type SheetLine, type SheetProps, type SheetRow,
 } from '../../ui';
 import { type Answer, checkedFrom, FAILED } from './receipt';
@@ -66,6 +66,7 @@ function termsView(verdict: Verdict<unknown>, coins: AddressResult | null, read:
   const answer = coins?.coins, seen = provenBlock(answer);
   const late = seen && known && seen.height < known.height ? known.height - seen.height : 0n;
   const proven = seen !== null && !late, ink = proven ? 'proven' : 'server';
+  const behind = late && `Your device knows a later block.\nThe server is ${formatMany(late, 'block')} behind.`;
   const plain = wordsOf(facts), inside = insideOf(answer, now, ink);
 
   const row = (id: string, name: string, text: string, source: string): SheetRow =>
@@ -87,7 +88,7 @@ function termsView(verdict: Verdict<unknown>, coins: AddressResult | null, read:
   } as const);
   if (!plain) {
     return {
-      ...shared, said: 'Origo does not know\nthis contract.', saidInk: 'grey', found: 'Your device read the rules.\nThey stand below as they are.',
+      ...shared, said: 'Origo does not know\nthis contract.', saidInk: 'grey', found: behind || 'Your device read the rules.\nThey stand below as they are.',
       facts: [inside.fact], read: told([insideRow]),
     };
   }
@@ -97,7 +98,7 @@ function termsView(verdict: Verdict<unknown>, coins: AddressResult | null, read:
   const last = newest(seen, known, provenBlock(tip?.block));
   const height = last?.height ?? coins?.serverTip ?? tip?.serverTip;
   const left = height === undefined ? null : opens > height ? opens - height : 0n;
-  const when = last && left ? `about ${formatMoment(estimateTime(opens, last))}` : '';
+  const when = last && left ? `about ${momentOf(estimateTime(opens, last), now)}` : '';
   const day = height === undefined || left === null ? 'No block is checked yet, so there is no date.'
     : !last ? `The last block is ${formatCount(height)}, says the server.`
     : left ? `At a block every 30 seconds that is ${when}, in ${formatSpan(left)}.`
@@ -108,7 +109,7 @@ function termsView(verdict: Verdict<unknown>, coins: AddressResult | null, read:
     said: left === null ? 'The file says\nwhen this lock opens.'
       : left ? `${subject} opens${last ? '\nin this many blocks.' : ' in this many\nblocks, says the server.'}`
       : `${subject} is open${!last ? ',\nsays the server.' : proven ? '.\nThe NOID can go home.' : `\nsince block ${block}.`}`,
-    found: late ? `Your device knows a later block.\nThe server is ${formatMany(late, 'block')} behind.` : `Your device read the terms.\n${proven ? 'Nobody can change them.' : inside.missing}`,
+    found: behind || `Your device read the terms.\n${proven ? 'Nobody can change them.' : inside.missing}`,
     big: left === null ? { number: '', label: 'Not known yet' } : { number: formatCount(left), label: formatMany(left, 'block'), proven, keep: proven },
     facts: [
       inside.fact,
@@ -149,6 +150,11 @@ function wayBack({ contract, unlockHeight, returnAddress }: VotingFacts, day: st
     },
   ];
 }
+
+const yearOf = (seconds: bigint) => new Date(Number(seconds) * 1000).getFullYear();
+/** A day without its year reads as one of this year, so any other year is said. */
+const momentOf = (time: bigint, now: bigint) =>
+  (yearOf(time) === yearOf(now) ? formatMoment(time) : formatMoment(time).replace(formatDay(time), formatDay(time, true)));
 
 /** The block a proof has tied the verdict to. */
 export const provenBlock = (verdict?: Verdict<unknown> | null) => (verdict?.status === 'verified' ? verdict.block : null);
@@ -258,7 +264,7 @@ function proofOf(terms: Verdict<unknown>, coins: AddressResult | null, address: 
   // Proven coins bring the block that the terms lack by themselves.
   const open = [...(coins?.coins.status === 'verified' ? [] : terms.notChecked), ...(coins?.coins.notChecked ?? [])];
   return {
-    sent,
+    source: facts ? 'The file and the server say' : 'The file says', sent,
     checked: [...checks(terms), ...(coins ? checks(coins.coins) : []), ...open.map((caveat): SheetLine => ({ name: 'Not proven', text: CAVEAT_TEXT[caveat], ink: 'grey' }))],
   };
 }

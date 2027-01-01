@@ -71,6 +71,7 @@ describe('what one receipt says', () => {
       ['o1pppppp…pppppp', 'proven'], ['o1qqqqqq…qqqqqq', 'proven'], ['300 000, in the main chain', 'proven'],
     ]);
     await press('Show the proof');
+    expect(words('.proof h3')).toBe('The receipt says');
     expect(words('.proof')).toContain(`Paid to${PAYEE}, 9 007 199 254 740 993 NOID`);
     expect(words('.proof')).toContain('Change0.25 NOID, back to the senderFee0.001 NOIDBlock300 000, 2026-12-31 22:00 UTC');
     expect(words('.note')).toContain('The money may have been spent since.');
