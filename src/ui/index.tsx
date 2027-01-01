@@ -5,6 +5,7 @@ import { formatAge, formatCount, formatTime } from './format';
 import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
 export { formatNoid } from './format';
+export { useNow } from './now';
 
 const OLD_BLOCK_SECONDS = 3600n;
 

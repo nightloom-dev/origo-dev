@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>origo benchmark</title>
+<script type="module">
+  const load = async (name) => new Uint8Array(await (await fetch(name)).arrayBuffer());
+  const wasm = await load('bench.wasm');
+
+  /** One measurement in a fresh module: the headers, and for the linked range also the proof of coins. */
+  async function run(name, withProof) {
+    const { instance } = await WebAssembly.instantiate(wasm, {});
+    const core = instance.exports;
+    const put = (bytes) => {
+      const at = core.bench_alloc(bytes.length);
+      new Uint8Array(core.memory.buffer).set(bytes, at);
+      return [at, bytes.length];
+    };
+    const timed = (call, expected) => {
+      const start = performance.now();
+      const count = call();
+      const ms = performance.now() - start;
+      if (count !== expected) throw new Error(`${name}: ${count} passed instead of ${expected}`);
+      return ms;
+    };
+    const checkpoint = put(await load(`${name}.checkpoint.json`));
+    const raw = await load(`${name}.headers`);
+    const headers = put(raw);
+    const result = { headersMs: timed(() => core.bench_headers(...checkpoint, ...headers), raw.length / 212) };
+    if (withProof) {
+      const proof = put(await load('proof.json'));
+      result.proofMs = timed(() => core.bench_slots(...proof), 128);
+    }
+    // Linear memory never shrinks, so its size is the peak.
+    result.memoryBytes = core.memory.buffer.byteLength;
+    result.headers = raw.length / 212;
+    return result;
+  }
+
+  window.measure = async (runs) => {
+    const median = (values) => values.sort((a, b) => a - b)[values.length >> 1];
+    const results = {};
+    for (const [name, withProof] of [['links', true], ['rules', false]]) {
+      const all = [];
+      for (let i = 0; i < runs; i++) all.push(await run(name, withProof));
+      results[name] = Object.fromEntries(Object.keys(all[0]).map((key) => [key, median(all.map((one) => one[key]))]));
+    }
+    return results;
+  };
+</script>

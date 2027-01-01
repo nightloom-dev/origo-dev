@@ -34,6 +34,7 @@ const fail = (code: FailureCode): Outcome<never> => ({ ok: false, code, detail: 
 function open(answer: Outcome<AddressResult> | Promise<Outcome<AddressResult>> = ok(result()), file = ok<DocumentResult>({ kind: 'unknown', trust: null })) {
   const engine = {
     ready: vi.fn<Engine['ready']>(async () => ok({ wasmBytes: 2048 })),
+    checkTip: vi.fn<Engine['checkTip']>(async () => fail('server_down')),
     checkAddress: vi.fn<Engine['checkAddress']>(async () => answer),
     checkDocument: vi.fn<Engine['checkDocument']>(async () => file),
   };

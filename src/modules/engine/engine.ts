@@ -1,6 +1,7 @@
 import type { Core, Engine, FailureCode, Outcome } from '../../contracts';
 import { loadCore } from '../../core';
 import { checkCoins } from './address';
+import { checkDocument } from './document';
 import { type Fetch, RelayFailure } from './relay';
 
 const failed = (code: FailureCode, detail: string): Outcome<never> => ({ ok: false, code, detail });
@@ -17,6 +18,8 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
       return { core: await load(wasm), wasmBytes: wasm.byteLength };
     })());
 
+  const core = async () => (await start()).core;
+
   /** Runs `task`; a module that failed is dropped, so the next call starts a fresh one. */
   async function run<T>(task: () => Promise<T>): Promise<Outcome<T>> {
     try {
@@ -30,18 +33,18 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
 
   return {
     ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
+    checkTip: async () => failed('server_down', 'no relay is connected yet'),
     async checkAddress(address) {
       const checked = await run(async () => {
-        const { core } = await start();
         // The core knows how an address is written: with no verified block it only reads the address.
         const nowhere = { height: 0n, blockHash: '00'.repeat(32), logSlots: 0, slots: [], siblings: [] };
-        return core.verifySlots({ chain: 0, height: 0n }, address, nowhere).status !== 'rejected';
+        return (await core()).verifySlots({ chain: 0, height: 0n }, address, nowhere).status !== 'rejected';
       });
       if (!checked.ok) return checked;
       // A mistyped address is not sent anywhere.
       if (!checked.value) return failed('bad_address', 'this is not an address of the network');
-      return run(() => checkCoins(fetch, async () => (await start()).core, address));
+      return run(() => checkCoins(fetch, core, address));
     },
-    checkDocument: async () => failed('server_down', 'no relay is connected yet'),
+    checkDocument: (file) => run(() => checkDocument(fetch, core, file)),
   };
 }
