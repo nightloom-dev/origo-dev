@@ -3,6 +3,7 @@ import { loadCore } from '../../core';
 import { checkCoins } from './address';
 import { checkDocument } from './document';
 import { type Fetch, RelayFailure } from './relay';
+import { TipChains, checkTip } from './tip';
 
 const failed = (code: FailureCode, detail: string): Outcome<never> => ({ ok: false, code, detail });
 
@@ -19,6 +20,7 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
     })());
 
   const core = async () => (await start()).core;
+  const chains = new TipChains(fetch, core);
 
   /** Runs `task`; a module that failed is dropped, so the next call starts a fresh one. */
   async function run<T>(task: () => Promise<T>): Promise<Outcome<T>> {
@@ -27,13 +29,14 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
     } catch (error) {
       if (error instanceof RelayFailure) return failed(error.code, error.message);
       module = undefined;
+      chains.drop();
       return failed('core_failed', String(error));
     }
   }
 
   return {
     ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
-    checkTip: async () => failed('server_down', 'no relay is connected yet'),
+    checkTip: (onStage) => run(() => checkTip(fetch, chains, onStage)),
     async checkAddress(address) {
       const checked = await run(async () => {
         // The core knows how an address is written: with no verified block it only reads the address.
@@ -43,8 +46,8 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
       if (!checked.ok) return checked;
       // A mistyped address is not sent anywhere.
       if (!checked.value) return failed('bad_address', 'this is not an address of the network');
-      return run(() => checkCoins(fetch, core, address));
+      return run(() => checkCoins(fetch, chains, address));
     },
-    checkDocument: (file) => run(() => checkDocument(fetch, core, file)),
+    checkDocument: (file) => run(() => checkDocument(fetch, core, chains, file)),
   };
 }

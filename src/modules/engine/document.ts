@@ -1,8 +1,9 @@
 // One check of a dropped file. The core reads the file; the server is asked only for headers and for the coins of a
 // contract, so it learns a height or an address and nothing else about the file.
 import type { AddressResult, BlockAt, Checkpoint, Core, DocumentResult, Trust, Verdict } from '../../contracts';
-import { checkCoins, contextStart, newestEntry } from './address';
+import { checkCoins } from './address';
 import { type Fetch, RelayFailure, getCheckpoint, getHeaders, getTip } from './relay';
+import { type TipChains, contextStart, newestEntry } from './tip';
 
 /** With this many blocks after it a block is final. The core counts them up to the end of the range. */
 const FINALITY_DEPTH = 18n;
@@ -50,12 +51,12 @@ async function checkReceipt<T extends { claimedHeight: bigint }>(
 /** The coins of a contract that was read, or `null` when the server failed: the rules are readable without it. */
 async function contractCoins(
   fetch: Fetch,
-  core: () => Promise<Core>,
+  chains: TipChains,
   address: string | undefined,
 ): Promise<{ coins: AddressResult | null; trust: Trust | null }> {
   if (address === undefined) return { coins: null, trust: null };
   try {
-    const coins = await checkCoins(fetch, core, address);
+    const coins = await checkCoins(fetch, chains, address);
     return { coins, trust: coins.trust };
   } catch (error) {
     if (error instanceof RelayFailure) return { coins: null, trust: null };
@@ -63,7 +64,12 @@ async function contractCoins(
   }
 }
 
-export async function checkDocument(fetch: Fetch, core: () => Promise<Core>, file: Uint8Array): Promise<DocumentResult> {
+export async function checkDocument(
+  fetch: Fetch,
+  core: () => Promise<Core>,
+  chains: TipChains,
+  file: Uint8Array,
+): Promise<DocumentResult> {
   const loaded = await core();
   const kind = loaded.detectDocument(file);
   switch (kind) {
@@ -74,12 +80,12 @@ export async function checkDocument(fetch: Fetch, core: () => Promise<Core>, fil
     case 'contract': {
       const verdict = loaded.decodeContract(file);
       const address = verdict.status === 'well_formed' ? verdict.facts?.address : undefined;
-      return { kind, verdict, ...(await contractCoins(fetch, core, address)) };
+      return { kind, verdict, ...(await contractCoins(fetch, chains, address)) };
     }
     case 'voting_recovery': {
       const verdict = loaded.decodeVotingRecovery(file);
       const address = verdict.status === 'well_formed' ? verdict.facts?.contract.address : undefined;
-      return { kind, verdict, ...(await contractCoins(fetch, core, address)) };
+      return { kind, verdict, ...(await contractCoins(fetch, chains, address)) };
     }
     case 'unknown':
       return { kind, trust: null };

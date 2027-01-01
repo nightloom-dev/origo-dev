@@ -1,28 +1,14 @@
 // One check of the coins of an address: fetch what the core needs, call it and sum up its answers.
-import type { AddressResult, ChainResult, Checkpoint, CoinsFacts, Core, SlotProof, Verdict } from '../../contracts';
-import { type Fetch, RelayFailure, getCheckpoint, getHeaders, getSlotIndices, getSlotProof, getTip, type Tip } from './relay';
+import type { AddressResult, ChainResult, CoinsFacts, SlotProof, Verdict } from '../../contracts';
+import { type Fetch, RelayFailure, getSlotIndices, getSlotProof, getTip, type Tip } from './relay';
+import type { TipChains } from './tip';
 
 /** The relay proves at most this many slots, from at most this many segments, in one request. */
 const BATCH_SLOTS = 128;
 const BATCH_SEGMENTS = 8;
 const SEGMENT_SLOTS = 65_536;
-/** Headers before the checkpoint block that the network rules need to check the blocks after it. */
-const CONTEXT_BEFORE_ENTRY = 35n;
 /** How often a check starts over when new blocks arrive in the middle of it. */
 const ATTEMPTS = 4;
-
-/** The first header to ask for when blocks above the checkpoint block `entry` are checked. */
-export const contextStart = (entry: bigint): bigint => (entry > CONTEXT_BEFORE_ENTRY ? entry - CONTEXT_BEFORE_ENTRY : 0n);
-
-/**
- * The height of the newest checkpoint block a server with this tip has. A server behind the newest entry is checked from
- * an older one: its age is shown, not hidden by a failure.
- */
-export function newestEntry(checkpoint: Checkpoint, tip: bigint): bigint {
-  const entry = checkpoint.entries.findLast((candidate) => candidate.height <= tip);
-  if (!entry) throw new RelayFailure('server_answer', 'the server is behind every block of the checkpoint');
-  return entry.height;
-}
 
 function batches(indices: number[]): number[][] {
   const result: number[][] = [];
@@ -82,31 +68,23 @@ function summary(address: string, chain: ChainResult, verdicts: Verdict<CoinsFac
   };
 }
 
-/** `core` is used without a pause, so a chain number stays valid until it is forgotten. */
-export async function checkCoins(fetch: Fetch, core: () => Promise<Core>, address: string): Promise<AddressResult> {
-  const checkpoint = await getCheckpoint(fetch);
+export async function checkCoins(fetch: Fetch, chains: TipChains, address: string): Promise<AddressResult> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     const tip = await getTip(fetch);
     const batchProofs = await proofs(fetch, await getSlotIndices(fetch, address), tip);
     if (!batchProofs) continue;
-    const [{ height, blockHash }] = batchProofs;
-    const headers = await getHeaders(fetch, contextStart(newestEntry(checkpoint, height)), height);
-
-    const loaded = await core();
-    const chain = loaded.verifyHeaderChain(checkpoint, headers);
-    if (chain.chain === null) {
-      return { coins: { ...chain.verdict, block: null, facts: null }, trust: null, serverTip: tip.height };
-    }
-    try {
+    const result = await chains.use(tip, ({ core, result: chain }): AddressResult | null => {
+      if (chain.chain === null) {
+        return { coins: { ...chain.verdict, block: null, facts: null }, trust: null, serverTip: tip.height };
+      }
       // Another block at this height means the network replaced it between the two requests. Ask again, and let the
       // core call it a mismatch only when it stays.
-      if (chain.verdict.block?.hash !== blockHash && attempt < ATTEMPTS) continue;
-      const at = { chain: chain.chain, height };
-      const verdicts = batchProofs.map((proof) => loaded.verifySlots(at, address, proof));
+      if (chain.verdict.block?.hash !== tip.hash && attempt < ATTEMPTS) return null;
+      const at = { chain: chain.chain, height: tip.height };
+      const verdicts = batchProofs.map((proof) => core.verifySlots(at, address, proof));
       return { coins: summary(address, chain, verdicts), trust: chain.trust, serverTip: tip.height };
-    } finally {
-      loaded.forgetChain(chain.chain);
-    }
+    });
+    if (result) return result;
   }
   throw new RelayFailure('server_busy', 'the blocks kept changing during the check');
 }
