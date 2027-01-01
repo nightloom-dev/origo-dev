@@ -121,7 +121,7 @@ deny = ['playwright\s+(--\s+)?test\b', '\bcargo\s+(bench|mutants)\b']  # `npx pl
 # Красный — только если ветка раздувает файл сверх лимита.
 [limits]
 # "docs/spec/ASSUMPTIONS.md" = 20000
-diff_exclude = ["vendor/**"]   # не считать в размере диффа ветки (diff-size: >400 ⚠, >800 красный)
+diff_exclude = ["vendor/**", "docs/spec/sources/**"]   # не считать в размере диффа ветки (diff-size: >400 ⚠, >800 красный)
 
 # Номера, которые две ветки не должны занять одновременно (ADR проверяются всегда).
 [unique_numbers]

@@ -1,0 +1,63 @@
+<!-- @dsCard group="Экран" width=1440 height=900 subtitle="Ряды и число можно нажимать, страницу листать" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Screen</title></head>
+<body>
+<script type="module">
+const { Window, Header, Screen, act, addressOf, choice, format: { noid, num, root, short }, h, hashOf, seen } = Origo;
+
+const places = [
+  { id: 'savings', name: 'Savings', holds: 812000, slots: 6, moved: '11 January' },
+  { id: 'mining', name: 'Mining', holds: 214300, slots: 11, moved: '14 January' },
+  { id: 'voting', name: 'Voting', holds: 50000, slots: 1, moved: '15 January' },
+  { id: 'everyday', name: 'Everyday', holds: 10200, slots: 5, moved: '15 January' },
+];
+const sum = (list, what = 'holds') => list.reduce((n, place) => n + place[what], 0);
+const units = choice('Show the amounts in', ['NOID', 'USD', 'EUR'], 'NOID', () => {}), depth = choice('How much to check', ['Fast', 'Full'], 'Fast', () => {});
+
+Window();
+await Header(null, { at: 'portfolio', proven: 486325 });
+
+const screen = await Screen('main', {
+  tall: .28,
+  chosen: 'all',
+
+  // What the screen says about the chosen row at this moment. It is asked again whenever something has changed,
+  // and only what is different gets written.
+  view(id, { done }) {
+    const one = places.find(place => place.id === id), list = one ? [one] : places, checked = list.filter(place => done.has(place.id)), ok = checked.length === list.length;
+    const who = one ? `“${one.name}” holds` : `your ${list.length} places hold`;
+    return {
+      number: num(sum(list)),
+      share: sum(checked) / sum(list),                     // the thickness of the ultramarine
+      proven: ok,
+      said: ok ? `${who.replace(/^y/, 'Y')}\nthis much NOID.` : `The server says ${who}\nthis much NOID.`,
+      found: ok ? 'Your device checked every slot.\nOne could still be hidden.' : 'Your device is checking\nevery slot of it.',
+      facts: [
+        ['Worth now', `${num(sum(list) * .0421)} USD`, 'server'],        // nobody can prove a price, so it stays olive
+        ['Show in', units], ['Check', depth],
+        ['Slots', `${sum(list, 'slots')}, ${ok ? 'all proven' : 'not all proven'}`, ok ? 'proven' : 'server'],
+        ['Seen at', 'block 486 325'],
+      ],
+      proof: () => ({
+        sent: [['Slots', `${sum(list, 'slots')} with their paths`, ok ? 'proven' : 'server'], ['State root', root(hashOf('root 486325'))]],
+        checked: [['Paths', ok ? `all ${sum(list, 'slots')} end at the same root` : 'not all of them yet', ok ? 'proven' : 'device'], ['Time', `${Math.round(sum(list, 'slots') * 3.6)} ms`, 'device']],
+      }),
+    };
+  },
+
+  groups: sheet => [{
+    before: h('div.tools', h('h2', 'Places'), sheet.shows = act('Show the proof', () => sheet.prove(!sheet.proof.on))),
+    rows: [
+      { id: 'all', name: 'All together', number: num(sum(places)), ink: () => places.every(place => sheet.done.has(place.id)) ? 'proven' : 'server', cells: [['4 addresses', ''], `${sum(places, 'slots')} slots`, ['', '']] },
+      ...places.map(({ id, name, holds, slots, moved }) => ({ id, name, number: num(holds), cells: [short(addressOf(id)), slots === 1 ? '1 slot' : `${slots} slots`, [`last moved ${moved}`, '']] })),
+    ],
+  }],
+
+  check: places.map(place => place.id),
+});
+
+seen().then(screen.start);
+</script>
+</body>
+</html>

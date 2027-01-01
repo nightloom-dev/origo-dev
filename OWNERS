@@ -8,6 +8,7 @@ wasm        naezo  crates/wasm/ src/core/
 engine      naezo  src/modules/engine/ tests/engine/
 ui          naezo  src/ui/
 site        naezo  src/modules/site/ src/app/ tests/site/
+landing     naezo  src/modules/landing/ tests/landing/
 documents   artem  crates/documents/
 relay       artem  crates/relay/ deploy/
 docscreens  artem  src/modules/docscreens/ tests/docscreens/

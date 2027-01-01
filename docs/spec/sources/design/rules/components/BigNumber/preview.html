@@ -1,0 +1,42 @@
+<!-- @dsCard group="Число" width=1080 height=776 subtitle="Слова под числом можно нажимать" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>BigNumber</title>
+<style>
+body { padding: 32px 0 }
+.all { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px 0; padding-top: 72px }
+.all p { padding: 22px 32px 0 }
+</style></head>
+<body>
+<div id="live"></div>
+<div class="all"></div>
+<script>
+const { BigNumber, choice, h } = Origo;
+
+// what stands there: the words of the server, and what the device has made of them
+const states = {
+  said: { label: 'The server’s word', number: '215 000' },
+  part: { label: 'Partly checked', number: '215 000', share: .45 },
+  proven: { label: 'Proven', number: '215 000', proven: true },
+  apart: { label: 'Pulled apart', number: '215 000', proven: true },
+  lie: { label: 'A lie', number: '1 215 000', truth: '215 000', free: true },
+  false: { label: 'Nothing holds', number: '40 000', truth: '' },
+  mine: { label: 'Only yours', number: '90 815', mine: true },
+};
+
+const live = BigNumber('#live', { height: 220, ...states.said });
+const words = choice('What the number says', Object.entries(states).map(([value, { label }]) => ({ value, label })), 'said', async id => {
+  await live.set(states[id]);
+  if (id === 'apart') live.rest(true);
+});
+document.querySelector('#live').append(h('div.captions', h('i'), words));
+
+for (const id of ['said', 'part', 'proven', 'apart', 'lie', 'false']) {
+  const box = h('div');
+  document.querySelector('.all').append(box);
+  BigNumber(box, { height: 108, apart: id === 'apart', ...states[id], free: false });
+  box.append(h('p', states[id].label));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!-- @dsCard group="Экран" width=1080 height=520 subtitle="Число можно потянуть" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Proof</title>
+<style>body { padding: 32px 0 } .sheet { padding: 0 } .tools { padding-top: 24px } .face { cursor: grab }</style></head>
+<body>
+<div id="number"></div>
+<div id="proof"></div>
+<script>
+const { BigNumber, Proof, act, h, hashOf, format: { root } } = Origo;
+
+const big = BigNumber('#number', { number: '486 325', proven: true, height: 190, apart: true });
+const proof = Proof('#proof', {
+  sent: [['Proof of the history', '412 KB'], ['Last headers', '42, from block 486 284'], ['State root', root(hashOf('root 486325'))], ['Block 0', 'not asked, it is built in', 'grey']],
+  checked: [['History proof', 'holds from block 0 to 486 284'], ['Headers', 'each one names the one before it'], ['Work', '2^74.3, the heaviest chain of those offered'], ['State root', root(hashOf('root 486325')) + ', the root of block 486 325'], ['Time', '1.9 s on this iPhone', 'device'], ['Trusted servers', '0', 'device']],
+});
+
+let open = true;
+const turn = on => { open = on; big.rest(on); proof.prove(on); button.textContent = on ? 'Hide the proof' : 'Show the proof'; };
+const button = act('Hide the proof', () => turn(!open));
+document.body.append(h('div.tools', h('h2', 'Under each plate stands what it was made from.'), button));
+
+// the plates follow the finger, and go back to where they belong
+const face = document.querySelector('.face');
+let from = null;
+face.addEventListener('pointerdown', e => { from = e.clientX; face.setPointerCapture(e.pointerId); });
+face.addEventListener('pointermove', e => { if (from !== null) big.pull((e.clientX - from + (open ? big.most : 0)) / big.most); });
+for (const end of ['pointerup', 'pointercancel']) face.addEventListener(end, () => { from = null; big.rest(open); });
+</script>
+</body>
+</html>

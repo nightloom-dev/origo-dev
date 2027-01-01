@@ -1,0 +1,22 @@
+<!-- @dsCard group="Управление" width=760 height=240 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Action</title>
+<style>body { padding: 20px var(--m); display: grid; grid-template-columns: 232px 1fr; row-gap: 20px }</style></head>
+<body>
+<script>
+const { Action, h } = Origo, say = text => document.body.append(h('p', text));
+
+Action(document.body, { label: 'Show the proof' });
+say('It does something on this page.');
+Action(document.body, { label: 'Open', href: '#portfolio' });
+say('It goes to another screen.');
+Action(document.body, { label: 'Copy the address', text: 'o1zdnc9eu3lgx2' });
+say('For a moment it says what came of it.');
+Action(document.body, { label: 'Save as a page', run() { throw { said: 'That needs the network' }; } });
+say('If it cannot, it says why in the same place.');
+Action(document.body, { label: 'There is no network', disabled: true });
+say('Nobody can press it now, and it says why.');
+</script>
+</body>
+</html>

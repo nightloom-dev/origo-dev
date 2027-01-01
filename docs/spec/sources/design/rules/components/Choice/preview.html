@@ -1,0 +1,18 @@
+<!-- @dsCard group="Управление" width=760 height=152 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Choice</title>
+<style>body { padding: 20px var(--m); display: grid; grid-template-columns: 110px 1fr; row-gap: 20px }</style></head>
+<body>
+<script>
+const { Choice, h } = Origo, say = text => document.body.append(h('p', text));
+
+say('Check');
+Choice(document.body, { name: 'How much to check', options: ['Fast', 'Full'], value: 'Fast' });
+say('Show in');
+Choice(document.body, { name: 'Show the amounts in', options: ['NOID', 'USD', 'EUR', 'JPY', 'CNY'], value: 'NOID' });
+say('Lie with');
+Choice(document.body, { name: 'How to lie', options: ['Inflated balance', 'Hidden coin', 'Forged receipt', 'Changed terms', 'Weaker chain'], value: 'Hidden coin' });
+</script>
+</body>
+</html>

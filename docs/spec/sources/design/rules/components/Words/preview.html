@@ -1,0 +1,36 @@
+<!-- @dsCard group="Экран" width=1080 height=406 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Words</title>
+<style>
+body { padding: 16px 0 32px }
+.sheet { padding: 0 }
+#lie, #price { padding-top: 32px }
+.again { padding: 14px 32px 0 }
+.sheet > .note { padding-top: 10px }
+</style></head>
+<body>
+<div id="live"></div>
+<p class="again"></p>
+<div id="lie"></div>
+<div id="price"></div>
+<script>
+const { Words, act, motion } = Origo;
+
+// The same two sentences before and after the check. They keep their places, only the words and the ink change.
+let done = false;
+const pair = Words('#live', () => ({
+  said: done ? 'This is the latest block.\nNo server was trusted for it.' : 'The server says\nthis is the latest block.', saidInk: done ? 'proven' : 'server',
+  found: done ? 'Your device checked it in 1.9 s,\nstarting from block 0.' : 'Your device is checking it,\nstarting from block 0.', foundInk: done ? 'proven' : 'device',
+}));
+const button = act('Check it', () => { done = !done; button.textContent = done ? 'Start again' : 'Check it'; pair.paint(); });
+document.querySelector('.again').append(button);
+
+// a lie: the words of the server stay olive, what the device has found is black
+Words('#lie', { said: 'The server says this address\nholds 1 215 000 NOID.', saidInk: 'server', found: 'Your device could verify\nonly 215 000.', foundInk: 'proven', note: 'An ordinary client shows the whole number as confirmed.' });
+
+// what nobody can prove stays olive for good
+Words('#price', { said: 'The market says that is worth\nthis many US dollars.', saidInk: 'server', found: 'Your device proves amounts.\nNobody can prove a price.', foundInk: 'device' });
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!-- @dsCard group="Управление" width=760 height=216 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Track</title>
+<style>body { padding: 20px 0 } .row { padding: 10px var(--m) }</style></head>
+<body>
+<p class="row"></p>
+<div id="here"></div>
+<p class="row">What stands below gives way, nothing is covered.</p>
+<script>
+const { Track, act, field, h } = Origo;
+
+const track = Track('#here');
+const turn = () => track.on ? track.close() : track.open(h('form.ask', { onsubmit: e => { e.preventDefault(); track.close(); } }, field('name', 'A name for this address', { value: 'Savings' }), h('button.act', { type: 'submit' }, 'Keep the name')));
+document.querySelector('.row').append(act('Rename', turn));
+turn();
+</script>
+</body>
+</html>

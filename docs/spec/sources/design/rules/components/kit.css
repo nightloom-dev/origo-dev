@@ -1,0 +1,20 @@
+
+/* ---------------------------------------------------------------- only in the design system: how a part stands on its own
+
+   Everything above is the stylesheet of the dashboard. */
+
+html { scrollbar-gutter: auto; }
+html.windowed, .windowed body { height: 100%; overflow: hidden; }
+.windowed body { display: flex; flex-direction: column; }
+.windowed .plate { bottom: var(--under, 0px); }
+.under { padding: 10px var(--m); }
+.window { position: relative; flex: 1; overflow: auto; scrollbar-width: none; scroll-padding-top: calc(var(--stuck) + var(--least) + 24px); }
+.piece .rows thead { position: static; }                   /* nothing stands above it that it could slide under */
+.wordmark { display: block; width: auto; overflow: visible; isolation: isolate; fill: var(--both); }
+.wordmark.white, .wordmark.white :is(.olive, .blue) { fill: var(--paper); mix-blend-mode: normal; }
+.paper { display: block; width: 100%; height: auto; }
+.reel { display: block; width: 100%; height: auto; background: var(--paper); }
+
+@media (max-width: 699px) {
+  .window { scroll-padding-bottom: calc(var(--menu) + 8px); }     /* the focus does not stop behind the menu, as in the dashboard */
+}

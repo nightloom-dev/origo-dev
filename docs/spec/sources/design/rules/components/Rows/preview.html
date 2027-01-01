@@ -1,0 +1,49 @@
+<!-- @dsCard group="Экран" width=1080 height=656 subtitle="Ряды можно выбирать, в том числе стрелками" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Rows</title>
+<style>.body { padding-top: 16px } .sheet { padding-bottom: 32px }</style></head>
+<body>
+<script>
+const { Rows, act, addressOf, choice, format: { num, short }, h, motion } = Origo;
+
+const address = word => short(addressOf(word));
+const table = Rows(document.body, [
+  {
+    before: h('div.tools', h('h2', 'Places'), act('Check again', () => check())),
+    head: ['Place', 'Address', 'Slots', 'Last moved', 'NOID'],
+    rows: [
+      { id: 'savings', name: 'Savings', cells: [address('savings'), '6 slots', ['last moved 11 January', '']], number: num(812000) },
+      { id: 'mining', name: 'Mining', cells: [address('mining'), '11 slots', ['last moved 14 January', '']], number: num(214300) },
+      { id: 'voting', name: 'Voting', cells: [address('voting'), '1 slot', ['last moved 15 January', '']], number: num(50000) },
+      { id: 'everyday', name: 'Everyday', cells: [address('everyday'), '5 slots', ['last moved 15 January', '']], number: num(10200) },
+    ],
+  },
+  {
+    before: h('div.tools', h('h2', 'Take it with you')),
+    rows: [
+      { id: 'frozen', name: 'Frozen proof', run() {}, cells: [['It stays provable after the nodes have thrown these blocks away.', 'grey', 3], ['.json', 'grey']] },
+      { id: 'paper', name: 'Certificate', run() {}, cells: [['One page to print: the number, where it lies, the roots and the block.', 'grey', 3], ['.pdf', 'grey']] },
+    ],
+  },
+  {
+    before: h('div.tools', h('h2', 'What was forged')),
+    rows: [
+      { id: 'high', name: 'A balance that is too high', wide: 2, still: true, ink: 'proven', cells: [['the path of the slot', 'grey', 2], ['3.1 ms', 'device']] },
+      { id: 'bit', name: 'One bit of a path turned over', wide: 2, still: true, ink: 'proven', cells: [['step 9 of 17', 'grey', 2], ['1.7 ms', 'device']] },
+    ],
+  },
+]);
+table.choose('savings');
+
+// The device goes through the rows, and every row turns black when its proof holds.
+async function check() {
+  table.done.clear();
+  table.paint();
+  await motion.pause(500);
+  await table.go(['savings', 'mining', 'voting', 'everyday'], async () => { await motion.pause(420); return { ok: true }; });
+}
+Origo.seen().then(check);
+</script>
+</body>
+</html>

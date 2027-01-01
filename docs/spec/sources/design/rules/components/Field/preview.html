@@ -1,0 +1,19 @@
+<!-- @dsCard group="Управление" width=760 height=176 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Field</title>
+<style>body { padding: 12px 0 20px } .alone { padding: 0 var(--m) 8px }</style></head>
+<body>
+<div class="alone"></div>
+<script>
+const { Field, act, field, h } = Origo;
+
+Field('.alone', { id: 'empty', hint: 'Paste an address, @name or receipt' });
+Field('.alone', { id: 'full', hint: 'A name for this address', value: 'Savings' });
+
+// With an action and the answer beside it. What is wrong stands there in one sentence, and nothing turns red.
+const list = ['https://rpc1.no1dwallet.tech'], other = field('other', 'Or the address of another server', { value: list[0] }), answer = h('p', { role: 'status' }, 'It is in the list already.');
+document.body.append(h('form.add', { onsubmit: e => { e.preventDefault(); answer.textContent = list.includes(other.input.value.trim()) ? 'It is in the list already.' : ''; } }, other, h('button.act', { type: 'submit' }, 'Add it'), answer));
+</script>
+</body>
+</html>

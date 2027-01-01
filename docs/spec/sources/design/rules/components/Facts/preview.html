@@ -1,0 +1,36 @@
+<!-- @dsCard group="Экран" width=1080 height=574 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Facts</title>
+<style>
+.sheet { padding: 0 0 36px }
+#pools { padding-top: 12px }
+</style></head>
+<body>
+<div id="usual"></div>
+<div id="stages"></div>
+<div id="pools"></div>
+<script>
+const { BigNumber, Facts, choice, shares } = Origo;
+
+Facts('#usual', { facts: [
+  ['Worth now', '45 738 USD', 'server'],
+  ['Show in', choice('Show the amounts in', ['NOID', 'USD', 'EUR', 'JPY', 'CNY'], 'NOID', () => {})],
+  ['Check', choice('How much to check', ['Fast', 'Full'], 'Fast', () => {})],
+  ['Slots', '23, all proven'],
+  ['Seen at', 'block 486 325'],
+] });
+
+// the label of the stage that is under way is ultramarine, its answer comes when it is there
+Facts('#stages', { facts: [
+  ['State root', ''], ['Tip header', ''], ['Proof of work', '', 'proven', 'device'],
+  ['History proof', '412 KB, 1.1 s'], ['Genesis', '5c1f0a…9be27d'],
+] });
+
+// every fact belongs to one part of the number, so the columns follow it
+const pools = [['412', 'Granite', .412], ['231', 'North', .231], ['138', 'Halfmoon', .138], ['132', 'Everybody else', .132], ['87', 'Tidewater', .087]], gap = .022, room = 1 - 4 * gap;
+BigNumber('#pools', { number: shares(pools.map(([text, , share]) => ({ text, share })), gap), proven: true, height: 190 });
+Facts('#pools', { widths: pools.map(([, , share], i) => share * room + (i < 4 ? gap : 0)), facts: pools.map(([, name, share]) => [name, `${(100 * share).toFixed(1)}%`]) });
+</script>
+</body>
+</html>

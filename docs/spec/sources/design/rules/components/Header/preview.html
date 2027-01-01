@@ -1,0 +1,24 @@
+<!-- @dsCard group="Экран" width=1080 height=400 subtitle="Поле и слова под ним можно нажимать" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Header</title>
+<style>.tools { padding-top: 12px; padding-bottom: 12px }</style></head>
+<body>
+<div id="here"></div>
+<div id="try"></div>
+<script type="module">
+const { Header, act, addressOf, h, motion } = Origo;
+
+const { search, live, height, join } = await Header('#here', { at: 'portfolio' });
+
+// What happens to it in the life of a page
+document.querySelector('#try').append(h('div.tools', h('h2', 'What can happen'),
+  act('The check is done', () => { live.proven = live.said; height(); join(); }),
+  act('A new block', async () => { live.said++; height(); await motion.pause(580); live.proven = live.said; height(); join(); }),
+  act('An address is pasted', () => search.ask(addressOf('kenji'))),
+  act('A secret key is pasted', () => search.ask('a'.repeat(64))),
+));
+search.ask('');                                        // what it offers while nothing is written in it
+</script>
+</body>
+</html>
