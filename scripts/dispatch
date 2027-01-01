@@ -46,8 +46,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lhlib import (ROOT, bd_json, bd_run, board_post, ci_state, common_dir, find_branch, git, github_author, load_profile,  # noqa: E402
-                   meta_of, notify_lead, project_conf, project_db, reap, run, same_change, verify_mode, worktree_of)
+from lhlib import (BACKGROUND, ROOT, bd_json, bd_run, board_post, ci_state, common_dir, find_branch, git, github_author,  # noqa: E402
+                   load_profile, meta_of, notify_lead, project_conf, project_db, reap, run, same_change, verify_mode, worktree_of)
 
 DIR = ROOT / ".longhaul" / "tmp" / "dispatch"
 STATE = DIR / "state.json"
@@ -601,6 +601,7 @@ except (ValueError, KeyError, TypeError, AttributeError):
     ROUTINES = {}
 FIRES, FIRES_ALL = 30, 100  # an hour: per routine, per account
 START_WAIT, SILENT = 600, 1200  # s without `start`, without any event: the run is lost
+WAITING = 3600  # the same for a session that has said it waits for its background task: until then it calls no tools
 TTL = {"worker": 6 * 3600, "reviewer": 6 * 3600, "lead": 72 * 3600}  # of a pass; the lead's: people go on in its session
 ACCOUNT_ERRORS = ("rate_limit", "billing_error", "authentication_failed", "account_on_hold", "oauth_org_not_allowed")
 LEAD = DIR / "lead.md"  # events for the lead that no session has got yet
@@ -710,7 +711,8 @@ def outcome(p, job):
         if ev[-1]["kind"] in ("stop", "fail", "unsaid"):
             return ev[-1]
     quiet = time.time() - (ev[-1]["at"] if ev else job["started"])
-    return {"kind": "lost"} if quiet > (SILENT if ev else START_WAIT) else None
+    limit = START_WAIT if not ev else WAITING if ev[-1].get("text") == BACKGROUND else SILENT
+    return {"kind": "lost"} if quiet > limit else None
 
 
 def finish(p, job):

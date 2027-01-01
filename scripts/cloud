@@ -15,13 +15,13 @@ from pathlib import Path
 from urllib.parse import urldefrag, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lhlib import REVOKED, ROOT, cloud_run, gate, git, run  # noqa: E402
+from lhlib import BACKGROUND, REVOKED, ROOT, cloud_run, gate, git, run  # noqa: E402
 
 RUN = ROOT / ".longhaul" / "tmp" / "run.json"
 PACK = {"worker": "worker", "reviewer": "review", "lead": "lead"}
 NAME = {"worker": "воркер", "reviewer": "ревьюер", "lead": "лид"}
 COMMON = ("- bd — только через `scripts/bd`; `gh pr` и `gh issue` здесь не работают (GraphQL закрыт), `gh run` и "
-          "`gh api repos/…` — работают.\n- «Запуск отозван или просрочен» в ответе — остановись сразу: задачу уже ведёт другой.")
+          "`gh api repos/…` — работают.\n- «Запуск отозван или просрочен» в ответе — остановись сразу: работу дальше ведёт диспетчер, человека ни о чём не проси.")
 RULES = {
     "worker": "- **Работа не сохранена, пока не запушена**: машина исчезнет вместе с сессией. Коммить и пушь (`git push -q -u "
               "origin HEAD`, после rebase — с `--force-with-lease`) после каждого шага; последнее действие перед отчётом — push.\n"
@@ -151,7 +151,7 @@ def hook():
         if r:
             event(r, "fail", f"{data.get('error') or 'unknown'}: {said or data.get('error_details') or ''}")
     elif r and data.get("background_tasks"):
-        event(r, "beat")  # not the end: the session waits for them
+        event(r, "beat", BACKGROUND)  # not the end: the session waits for them, and the dispatcher waits longer
     elif r:
         left = unsaved() if r["role"] == "worker" and not data.get("stop_hook_active") else ""
         if left:
