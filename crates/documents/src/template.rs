@@ -5,8 +5,7 @@
 
 use noid_tx::experimental_object::ObjectOpening;
 use noid_tx::experimental_object::applications::{
-    PeriodBudget, RecurringPayment, TrancheVesting, allowance_wallet, period_budget_wallet,
-    recurring_payment, refundable_payment, timelocked_vault, tranche_vesting,
+    self, PeriodBudget, RecurringPayment, TrancheVesting,
 };
 use noid_tx::experimental_object::integer_program::unpack_state;
 use noid_tx::experimental_object::policy::ANY_PAYOUT_RECIPIENT;
@@ -40,71 +39,72 @@ pub(crate) fn recognise(opening: &ObjectOpening) -> Option<Template> {
     let any_start = 0;
 
     // The payee may take everything at once and the payer from the expiry on: no single block.
-    let name = if refundable_payment(recovery, claim, deadline, rules.max_fee) == *opening {
-        return Some(Template {
-            name: "refundable_payment",
-            unlock_height: None,
-        });
-    } else if timelocked_vault(claim, deadline, rules.max_fee) == *opening {
-        "timelocked_vault"
-    } else if allowance_wallet(
-        claim,
-        recovery,
-        recipient,
-        deadline,
-        rules.max_fee,
-        rules.max_payout,
-        rules.min_retained,
-    ) == *opening
-    {
-        "allowance_wallet"
-    } else if period_budget_wallet(
-        claim,
-        recovery,
-        recipient,
-        PeriodBudget {
-            start_height: immediate(0),
-            period_blocks: immediate(4),
-            budget: immediate(3),
-            recover_at: deadline,
-            max_fee: rules.max_fee,
-            max_payout: rules.max_payout,
-            min_retained: rules.min_retained,
-        },
-    )
-    .is_ok_and(|built| now(built) && counter <= immediate(3) && in_reach(immediate(4)))
-    {
-        "period_budget"
-    } else if recurring_payment(
-        recovery,
-        claim,
-        RecurringPayment {
-            first_due_height: any_start,
-            period_blocks: immediate(3),
-            payment: immediate(1),
-            recover_at: deadline,
-            max_fee: rules.max_fee,
-        },
-    )
-    .is_ok_and(scheduled)
-    {
-        "recurring_payment"
-    } else if tranche_vesting(
-        claim,
-        TrancheVesting {
-            first_unlock_height: any_start,
-            period_blocks: immediate(3),
-            tranche_amount: immediate(1),
-            mature_at: deadline,
-            max_fee: rules.max_fee,
-        },
-    )
-    .is_ok_and(scheduled)
-    {
-        "tranche_vesting"
-    } else {
-        return None;
-    };
+    let name =
+        if applications::refundable_payment(recovery, claim, deadline, rules.max_fee) == *opening {
+            return Some(Template {
+                name: "refundable_payment",
+                unlock_height: None,
+            });
+        } else if applications::timelocked_vault(claim, deadline, rules.max_fee) == *opening {
+            "timelocked_vault"
+        } else if applications::allowance_wallet(
+            claim,
+            recovery,
+            recipient,
+            deadline,
+            rules.max_fee,
+            rules.max_payout,
+            rules.min_retained,
+        ) == *opening
+        {
+            "allowance_wallet"
+        } else if applications::period_budget_wallet(
+            claim,
+            recovery,
+            recipient,
+            PeriodBudget {
+                start_height: immediate(0),
+                period_blocks: immediate(4),
+                budget: immediate(3),
+                recover_at: deadline,
+                max_fee: rules.max_fee,
+                max_payout: rules.max_payout,
+                min_retained: rules.min_retained,
+            },
+        )
+        .is_ok_and(|built| now(built) && counter <= immediate(3) && in_reach(immediate(4)))
+        {
+            "period_budget"
+        } else if applications::recurring_payment(
+            recovery,
+            claim,
+            RecurringPayment {
+                first_due_height: any_start,
+                period_blocks: immediate(3),
+                payment: immediate(1),
+                recover_at: deadline,
+                max_fee: rules.max_fee,
+            },
+        )
+        .is_ok_and(scheduled)
+        {
+            "recurring_payment"
+        } else if applications::tranche_vesting(
+            claim,
+            TrancheVesting {
+                first_unlock_height: any_start,
+                period_blocks: immediate(3),
+                tranche_amount: immediate(1),
+                mature_at: deadline,
+                max_fee: rules.max_fee,
+            },
+        )
+        .is_ok_and(scheduled)
+        {
+            "tranche_vesting"
+        } else {
+            return None;
+        };
     // Whatever the limits before it, from the deadline on the remainder leaves in one call.
     Some(Template {
         name,
