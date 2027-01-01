@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.fixme('a secret is erased and goes nowhere', async ({ page }) => {
+test('a secret is erased and goes nowhere', async ({ page }) => {
   const secret = 'a1'.repeat(32);
   const requests: string[] = [];
   page.on('request', (request) => requests.push(`${request.url()} ${request.postData() ?? ''}`));
@@ -10,7 +10,7 @@ test.fixme('a secret is erased and goes nowhere', async ({ page }) => {
     const field = page.getByRole('textbox').first();
     await field.fill(secret);
     await expect(field).toHaveValue('');
-    await expect(page.getByText(/secret/i).first()).toBeVisible();
+    await expect(page.getByText(/secret key/i).filter({ visible: true }).first()).toBeVisible();
     expect(page.url()).not.toContain(secret);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(secret);
   }
