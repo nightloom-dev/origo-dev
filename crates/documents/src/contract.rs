@@ -13,10 +13,10 @@ use serde_json::Value;
 use crate::receipt::file_bytes;
 use crate::template::recognise;
 
-const MAGIC: &[u8] = b"NOIDOBJ3";
+pub(crate) const MAGIC: &[u8] = b"NOIDOBJ3";
 const FORMAT: &str = "parano1d-contract";
 /// The JSON carries a proof next to the opening, so it is far longer than the opening. This bounds what is parsed.
-const MAX_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const MAX_BYTES: usize = 4 * 1024 * 1024;
 
 /// The JSON of a contract file, if the bytes are one.
 fn wallet_json(bytes: &[u8]) -> Option<Value> {

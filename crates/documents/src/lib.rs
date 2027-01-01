@@ -3,13 +3,15 @@
 mod contract;
 mod contract_receipt;
 mod receipt;
+mod recovery;
 mod template;
 
-use contracts::{DocumentKind, Reason, Verdict, VotingFacts};
+use contracts::DocumentKind;
 
 pub use contract::decode_contract;
 pub use contract_receipt::verify_contract_receipt;
 pub use receipt::verify_payment_receipt;
+pub use recovery::decode_voting_recovery;
 
 /// Finds the kind of a file by its bytes.
 pub fn detect_document(bytes: &[u8]) -> DocumentKind {
@@ -19,12 +21,9 @@ pub fn detect_document(bytes: &[u8]) -> DocumentKind {
         DocumentKind::ContractReceipt
     } else if contract::is_contract(bytes) {
         DocumentKind::Contract
+    } else if recovery::is_voting_recovery(bytes) {
+        DocumentKind::VotingRecovery
     } else {
         DocumentKind::Unknown
     }
-}
-
-/// Reads the contract inside a voting recovery file.
-pub fn decode_voting_recovery(_bytes: &[u8]) -> Verdict<VotingFacts> {
-    Verdict::unverified(Reason::NotImplemented)
 }

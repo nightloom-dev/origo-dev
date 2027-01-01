@@ -32,6 +32,14 @@ contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`.
   number each. Then one rule per instruction that is not all zeros: `op` is the opcode, `args` are step (from 0), destination,
   left, right, condition (`not_` in front when inverted) and immediate, named as in `noid_tx`.
 
+## Voting recovery
+
+No real file exists yet, so its layout is not read. The whole file is searched for contracts: 699 bytes from `NOIDOBJ3`, raw
+or as hex text, which covers `opening_hex` at any depth of a JSON. Nothing else of the file is read or returned. Exactly one
+distinct contract, a `timelocked_vault`, gives its deadline and owner; another template or two contracts are `unverified` with
+`unsupported_version`, and so is a file with none, which `detect_document` calls `unknown`. A file that starts as a contract
+file (raw, hex or the wallet's JSON) stays a contract.
+
 ## Templates
 
 `decode_contract` names a contract only when the network's constructor, given the parameters read from the opening, builds
