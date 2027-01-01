@@ -11,7 +11,8 @@ The npm package: the same checks as the site and an `RpcTransport` without loss 
 
 ## Public API
 
-`loadCore` and all types of the contracts.
+`loadCore`, all types of the contracts, `JsonRpcTransport` with its `RpcTransport` interface and the errors `RpcError`,
+`StateChangedError` and `ProtocolError`.
 
 ## Depends on
 

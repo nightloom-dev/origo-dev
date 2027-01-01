@@ -5,8 +5,8 @@ network, files or clock. You bring the bytes, it gives a verdict.
 
 Works in Node.js 20+ and in browsers, with or without a bundler (ESM).
 
-> Work in progress. This build trusts no checkpoint publisher yet, so no header chain is verified, and the checks of
-> documents answer `unverified` with the reason `not_implemented`.
+> Work in progress. This build trusts no checkpoint publisher yet, so no header chain is verified. Voting recovery
+> files are not read yet: the answer is `unverified` with the reason `not_implemented`.
 
 ```js
 import { loadCore } from 'origo-sdk';
@@ -45,7 +45,7 @@ console.log(contract.status, contract.reason, contract.facts?.parties);
 ## Numbers above 2^53
 
 Every 64-bit number is a `bigint`, both in what you pass and in what you get. A JSON server sends them as strings;
-convert them before `JSON.parse` could ever see a plain number:
+turn the strings into `bigint` with a reviver:
 
 ```js
 const proof = JSON.parse(text, (key, value) =>
