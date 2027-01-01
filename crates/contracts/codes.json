@@ -21,7 +21,8 @@
     "contract_call",
     "recursive_proof",
     "not_supported_here",
-    "not_implemented"
+    "not_implemented",
+    "no_coins_named"
   ],
   "check": [
     "checkpoint_signature",

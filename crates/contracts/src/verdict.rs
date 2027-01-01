@@ -80,6 +80,8 @@ codes! {
         NotSupportedHere = "not_supported_here",
         /// The check is not implemented yet.
         NotImplemented = "not_implemented",
+        /// The server named no coins of the address, so there was nothing to compare with the state.
+        NoCoinsNamed = "no_coins_named",
     }
 }
 

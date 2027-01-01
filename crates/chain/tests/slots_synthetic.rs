@@ -155,6 +155,21 @@ fn a_missing_or_extra_part_is_refused() {
 }
 
 #[test]
+fn no_coins_is_a_claim_and_not_a_forgery() {
+    let (block, mut proof) = prove(&[record(3, 5, 11, OWNER)]);
+    proof.slots.clear();
+    proof.siblings.clear();
+    let verdict = verify_slots(&block, &OWNER, &proof);
+    assert_eq!((verdict.status, verdict.reason), (Status::WellFormed, Some(Reason::NoCoinsNamed)));
+    assert_eq!(verdict.facts.map(|facts| facts.total), Some(0));
+    assert!(verdict.checked.is_empty() && verdict.block.is_none());
+    assert!(verdict.not_checked.contains(&Caveat::CoinsMayBeWithheld));
+
+    proof.height += 1;
+    assert_eq!(reason(&block, &OWNER, &proof), Reason::BlockMismatch);
+}
+
+#[test]
 fn a_sum_above_64_bits_is_refused_even_when_the_root_matches() {
     let (block, proof) = prove(&[record(3, u64::MAX, 11, OWNER), record(4, 1, 12, OWNER)]);
     assert_eq!(reason(&block, &OWNER, &proof), Reason::Malformed);

@@ -34,6 +34,8 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
     }
   }
 
+  const notBuilt = async () => failed('core_failed', 'this check is not built yet');
+
   return {
     ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
     checkTip: (onStage) => run(() => checkTip(fetch, chains, onStage)),
@@ -49,5 +51,8 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
       return run(() => checkCoins(fetch, chains, address));
     },
     checkDocument: (file) => run(() => checkDocument(fetch, core, chains, file)),
+    playLie: notBuilt,
+    freeze: notBuilt,
+    checkFrozen: notBuilt,
   };
 }

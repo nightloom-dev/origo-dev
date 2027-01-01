@@ -30,7 +30,7 @@ Rules:
 - The header range is contiguous, ascending, 212 bytes per header, and contains a checkpoint entry. Blocks above the entry need
   the 35 headers before it as context. A range that ends at the entry or below needs only hash links.
 - `verify_slots` takes the root from the verified block only. Every slot must belong to the owner; an empty slot is
-  `owner_mismatch`. The sum is checked for overflow.
+  `owner_mismatch`. The sum is checked for overflow. An empty proof at the right block is `well_formed` with `no_coins_named`.
 - A receipt is checked against the block at the height it claims. If that block is another one, the result is `well_formed` with
   `block_mismatch`: the receipt may be from a branch that lost.
 - Caveats: coins always carry `coins_may_be_withheld` and `newer_blocks_may_be_withheld`; receipts carry `may_be_spent`; a block
