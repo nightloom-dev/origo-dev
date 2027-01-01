@@ -5,3 +5,7 @@ publish.workspace = true
 
 [dependencies]
 contracts.workspace = true
+noid_chain = { path = "../../vendor/noid_chain" }
+noid_poseidon2b = { path = "../../vendor/noid_poseidon2b" }
+noid_tx = { path = "../../vendor/noid_tx" }
+hex = "0.4"
