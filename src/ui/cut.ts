@@ -18,10 +18,16 @@ export function cut(text: string, gap = GAP, thousand = THOUSAND): Cell[] {
   return digits.map((c, i) => ({ c, w, g: i ? (i % 3 ? gap : thousand) * w : 0 }));
 }
 
+// cut() drops what is not a digit, so 1.5 would stand there as 15. What goes to the page is checked here first.
+export function whole(text: string): string {
+  if (!/^\d*([\s,]\d{3})*$/.test(text)) throw new RangeError(`not a whole number: ${text}`);
+  return text;
+}
+
 // Several numbers in one line, each as wide as its share of the whole.
 export function shares(list: { text: string; share: number }[], gap: number): Cell[] {
   const all = list.reduce((sum, { share }) => sum + share, 0), room = 1 - gap * (list.length - 1);
-  return [...list].reverse().flatMap(({ text, share }, k) => cut(text).map(({ c, w, g }, i) => {
+  return [...list].reverse().flatMap(({ text, share }, k) => cut(whole(text)).map(({ c, w, g }, i) => {
     const part = room * share / all;
     return { c, w: w * part, g: i ? g * part : k ? gap : 0 };
   }));

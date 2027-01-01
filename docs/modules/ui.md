@@ -42,6 +42,22 @@ Being built in this order; the names are fixed, so screens can be planned agains
   size from the screen. `DEPTH` holds the labels of the choice.
 - `drawn.json` holds the answers of the original drawing. Change it only when the design changes.
 
+### Numbers
+
+`num.ts` holds the drawing and the motion (`Big`, `Small`), `number.tsx` the React side. React hands over values and never
+redraws the inside; the same node stays until the number leaves the page.
+
+- `BigNumber` fills its box: give the box a height, the margin is `--m`. One per screen.
+  - `number`: whole number as text, made by a format from a bigint. Anything else (`1.5`, `15 NOID`) throws, because without its
+    point 1.5 would be drawn as 15. The exact amount with its fraction belongs to the facts. `label`: words for a screen reader.
+  - Several numbers in one line: `number={shares([{ text, share }], gap)}` with a `label`.
+  - `proven`: the only way to black. `share` (0…1): the part that is checked so far; it stops short of black.
+  - `truth`: what the device found instead, `''` if it only knows that the number is false; `onFall` when the digit gives way.
+  - `mine`: no server has said it. `keep`: digits that stay keep their black (a new block). `free`: nothing is written under the
+    first digit. `apart`: the plates stand apart. `tall`: the full height while scrolling makes the box lower.
+  - `ref` has `pull(-1…1)`, `rest(open)`, `again()` and `most` for a finger and a second check.
+- `SmallNumber`: `number`, `ink` (`server` if not said), `up` while it stands in the big place, `height` (20).
+
 ## Depends on
 
 src/contracts.
