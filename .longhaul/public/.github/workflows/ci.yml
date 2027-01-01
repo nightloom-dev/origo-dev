@@ -19,6 +19,7 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm run arch
+      - run: npm run wasm:debug  # the tests load the real module
       - run: npm test
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
