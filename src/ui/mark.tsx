@@ -2,20 +2,12 @@
 // Then the last letter moves onto the first one, and they are one black letter. The number of the block stands beside it.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { formatCount } from './format';
+import { G, I, LAST, O, R } from './letters';
 import { MERGE, mix, play, stop } from './motion';
 
 const JOIN_MS = 420;
-/** Where the last letter stands, and where the letters between it and the first one begin. */
-const LAST = 2066.8;
+/** Where the letters between the first one and the last one begin. */
 const WORD = 640;
-
-const O =
-  'M0 300V413A300 300 0 0 0 300 713A300 300 0 0 0 600 413V300A300 300 0 0 0 300 0A300 300 0 0 0 0 300ZM384 270V443A84 84 0 0 1 300 527A84 84 0 0 1 216 443V270A84 84 0 0 1 300 186A84 84 0 0 1 384 270Z';
-const R = 'M0 0V713H216V270A84 84 0 0 1 300 186H408V20.13A286.46 286.46 0 0 0 387.09 12.92A300 300 0 0 0 300 0H0Z';
-const I =
-  'M71.66 -293.91A118.8 118.8 0 0 0 28.22 -92.78A118.8 118.8 0 0 0 224.12 -155.72A118.8 118.8 0 0 0 71.66 -293.91ZM0 0V713H216V0H0Z';
-const G =
-  'M384 700.99V970A84 84 0 0 1 300 1054A84 84 0 0 1 216 970V883.5H0V940A300 300 0 0 0 300 1240A300 300 0 0 0 600 940V300A300 300 0 0 0 300 0A300 300 0 0 0 0 300V413A300 300 0 0 0 384 700.99ZM216 443V270A84 84 0 0 1 300 186A84 84 0 0 1 384 270V443A84 84 0 0 1 300 527A84 84 0 0 1 216 443Z';
 
 interface MarkProps {
   /** The newest block a server has named. */

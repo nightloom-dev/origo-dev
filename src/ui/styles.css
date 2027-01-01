@@ -130,7 +130,7 @@ dl { display: grid; grid-template-columns: minmax(0, 11em) 1fr; gap: 0 16px; pad
 .proof > div > div:last-child dl { grid-template-columns: calc((100% + var(--m)) / 3) 1fr; gap: 0; }
 dd { overflow-wrap: anywhere; }
 
-/* ---------------------------------------------------------------- forms, messages */
+/* ---------------------------------------------------------------- forms, the card, messages */
 
 .add, .ask { display: grid; grid-template-columns: 60% 20% 20%; align-items: center; min-height: 44px; }
 .ask { padding: 24px 0 8px; }
@@ -139,6 +139,12 @@ dd { overflow-wrap: anywhere; }
 .add > p, .ask > p { color: var(--ultramarine); padding-right: var(--m); }
 .ask > p { grid-column: 1 / -1; min-height: 24px; }
 .found-it { padding: 6px var(--m) 26px; }
+.made { display: grid; grid-template-columns: 60% 40%; padding-top: 32px; }
+.made > * { margin-left: var(--m); }
+.made > div { padding-right: var(--m); }
+.made h2 { padding-bottom: 24px; }
+.made p { min-height: 44px; }
+.card { display: block; width: calc(100% - var(--m)); height: auto; }
 
 /* ---------------------------------------------------------------- tables */
 
@@ -256,13 +262,17 @@ thead, tbody { display: block; }
   .captions i { display: none; }
   .captions .choice { gap: 10px 20px; max-width: none; padding: 0 var(--m); }
 
-  .proof > div { grid-template-columns: 1fr; }
+  .proof > div, .made { grid-template-columns: 1fr; }
   .proof > div > div, .proof > div > div:last-child { padding: 24px var(--m) 0; }
   dl, .proof > div > div:last-child dl { grid-template-columns: 8.4em 1fr; gap: 2px 12px; }
   .add { grid-template-columns: 1fr auto; padding: 6px var(--m) 0; gap: 0 16px; }
   .ask { grid-template-columns: 1fr; padding: 16px var(--m) 0; }
-  .add > *, .ask > * { margin-left: 0; }
+  .add > *, .ask > *, .made > * { margin-left: 0; }
   .add > p, .ask > p { padding: 0; }
+  .made { padding: 24px var(--m) 0; gap: 20px; }
+  .made > div { padding: 0; }
+  .made h2 { padding-bottom: 8px; }
+  .card { width: 100%; }
 
   .body { padding-top: 24px; }
   .tools { justify-content: flex-start; gap: 0 20px; }

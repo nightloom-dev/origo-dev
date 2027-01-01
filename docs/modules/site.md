@@ -27,6 +27,7 @@ src/contracts, src/ui.
 - 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored.
 - Check shows the real stages of `checkTip`. The stages carry no height, so the number is empty until the first answer comes.
   Its plate (`plate.ts`) crosses the page once, only during the first check, and a wheel or a key removes it.
+- The card for X is offered only while the newest answer is verified. It is a snapshot: a later block does not change it.
 - "From block 0" and "No server was trusted" appear only with `trust.kind = history_step`.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.
 - Portfolio checks its addresses one after another (`places.ts`). Amounts are added up in black only when all of them are
