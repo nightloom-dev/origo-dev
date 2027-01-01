@@ -33,15 +33,9 @@ body {
   color: var(--grey);
   -webkit-font-smoothing: antialiased;
 }
-::selection { background: var(--ultramarine); color: var(--paper); }
 
-a, button { color: var(--ultramarine); text-decoration: none; }
-button { font: inherit; letter-spacing: inherit; padding: 0; background: none; border: 0; cursor: pointer; }
 a:hover, button:hover { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: max(1px, .07em); }
-:focus { outline: none; }
-:focus-visible { outline: 2px solid var(--ultramarine); outline-offset: 3px; }
 
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .server { color: var(--olive); }
 .device { color: var(--ultramarine); }
 
@@ -197,7 +191,7 @@ br, .p, .touch { display: none; }
 .none h2 { position: static; color: var(--both); }
 .address { margin-top: calc(10 * var(--u)); width: calc(640 * var(--u)); min-height: calc(62 * var(--u)); }
 .address label { position: relative; display: block; cursor: text; }
-.address input { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: inherit; line-height: inherit; text-align: center; text-overflow: ellipsis; color: var(--ultramarine); caret-color: var(--ultramarine); }
+.address input { line-height: inherit; text-align: center; caret-color: var(--ultramarine); }
 .address .hint { justify-content: center; gap: calc(8 * var(--u)); }
 .address button { display: block; margin: auto; }
 .address button, .address p { font-size: var(--small); --bold: 500; line-height: 1.41; letter-spacing: -.003em; white-space: normal; }
@@ -207,7 +201,7 @@ br, .p, .touch { display: none; }
 .facts br:not(.p) { display: inline; }
 .down { position: absolute; left: 0; right: 0; bottom: calc(56 * var(--u)); margin: auto; width: max-content; text-align: center; color: var(--paper); --bold: 500; }
 
-/* ---------------------------------------------------------------- the sheet */
+/* ---------------------------------------------------------------- under the stage: the sheet */
 
 .sheet { position: relative; z-index: 1; background: var(--paper); font-size: 17px; line-height: 24px; padding: 48px 0 64px; outline: none; }
 .sheet section, .sheet footer { display: grid; grid-template-columns: 40% 60%; padding: 48px 32px 48px 0; }

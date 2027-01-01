@@ -15,7 +15,7 @@ Being built in this order; the names are fixed, so screens can be planned agains
 
 | Part | What it is |
 | --- | --- |
-| `inks.css` | the font and the five inks; the landing page takes only this file |
+| `inks.css` | the font, the five inks, and the bare links, buttons and fields; the landing page takes only this file |
 | `styles.css`, font | inks, type and grid as CSS variables; Archivo with its license in `public/fonts/` |
 | `digits`, `cut`, `depth`, `motion` | plain TypeScript: drawn digits, clipping, easing and timing |
 | `BigNumber`, `SmallNumber` | React wrappers around the drawn number |
