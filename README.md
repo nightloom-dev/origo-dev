@@ -1,19 +1,33 @@
-# origo
+# Origo
 
-<!-- TODO: one sentence: what it does and for whom. Then a screenshot or a link to the demo. -->
+Check Parano1d coins, receipts and contracts on your own device, without trusting a server.
+
+> Work in progress: started on January 1, 2027. Today the page starts the verifier in the browser; the checks follow.
 
 ## Why
 
-<!-- TODO: the problem in 2-3 sentences, and what is different here. -->
+A block explorer shows what its server says. Origo downloads the proof and recomputes it in the browser, so a server cannot
+invent a coin or a payment. It can still hide one, and Origo says so next to every result.
 
 ## Quick start
 
-<!-- TODO: commands from a clean clone to the first result. -->
+Needs Node.js 24 and Rust (the version is in `rust-toolchain.toml`).
+
+```bash
+npm ci
+npm start        # builds the verifier and the site, then serves it on http://localhost:4173
+```
 
 ## How it works
 
-<!-- TODO: the main flow in 5-7 lines. -->
+1. The page sends an address or a file to a Web Worker.
+2. The worker fetches headers and a Merkle proof through a read-only relay.
+3. One WebAssembly module, written in Rust, checks the proof. It has no access to the network, files or the clock.
+4. The page shows the result, the block, its age and what the check does not prove.
+
+The rules of the network are files of [Parano1d](https://github.com/ignotusnemo/parano1d), copied from a pinned commit; see
+`vendor/README.md`.
 
 ## License
 
-<!-- TODO: add a LICENSE file and name the license here. -->
+Apache-2.0, see `LICENSE`.

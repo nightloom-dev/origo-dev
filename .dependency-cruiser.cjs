@@ -11,10 +11,24 @@ module.exports = {
     },
     {
       name: 'contracts-are-leaves',
-      comment: 'Contracts do not depend on modules',
+      comment: 'Contracts depend on nothing else in src',
       severity: 'error',
       from: { path: '^src/contracts/' },
-      to: { path: '^src/modules/' },
+      to: { path: '^src/', pathNot: '^src/contracts/' },
+    },
+    {
+      name: 'shared-are-leaves',
+      comment: 'The shared code of src/core and src/ui depends only on the contracts',
+      severity: 'error',
+      from: { path: '^src/(core|ui)/' },
+      to: { path: '^src/', pathNot: '^src/(contracts|$1)/' },
+    },
+    {
+      name: 'app-is-the-top',
+      comment: 'Only src/app joins the modules, and nobody imports it',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/app/' },
+      to: { path: '^src/app/' },
     },
     {
       name: 'no-circular',

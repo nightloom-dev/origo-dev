@@ -1,0 +1,23 @@
+[package]
+name = "noid_poseidon2b"
+version = "2.1.1"
+license = "Apache-2.0"
+publish = false
+edition = "2021"
+
+[dependencies]
+noid_core = { path = "../noid_core" }
+serde = { version = "1.0", features = ["derive"] }
+zeroize = { version = "1.8", features = ["zeroize_derive"] }
+bech32 = "0.11"
+hex    = "0.4"
+
+[lints.rust]
+dead_code = "allow"
+unused_imports = "allow"
+unexpected_cfgs = "allow"
+unused_variables = "allow"
+unused_mut = "allow"
+
+[lints.clippy]
+all = "allow"

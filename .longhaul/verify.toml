@@ -20,10 +20,11 @@ fast = true
 name = "rust-build"
 run = "cargo build -q --workspace --all-targets"
 
-# The checks must run in a browser: what goes there has no C libraries, files or threads. Add every such crate with -p.
+# The checks must run in a browser: what goes there has no C libraries, files or threads. The crate wasm pulls in every check.
 [[step]]
 name = "rust-wasm"
-run = "cargo build -q --target wasm32-unknown-unknown -p contracts"
+run = "cargo build -q --target wasm32-unknown-unknown -p wasm"
+fast = true
 
 # clippy -D warnings заодно typecheck и мёртвый код (dead_code, unused_*).
 [[step]]

@@ -11,3 +11,14 @@ publish = false
 # Internal crates are used as `contracts.workspace = true`.
 [workspace.dependencies]
 contracts = { path = "crates/contracts" }
+chain = { path = "crates/chain" }
+documents = { path = "crates/documents" }
+history = { path = "crates/history" }
+
+# One codegen unit and no panic strings with paths keep the .wasm small and its bytes repeatable.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+panic = "abort"
+strip = true
