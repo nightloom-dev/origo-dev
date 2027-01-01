@@ -1,5 +1,8 @@
 //! A payment receipt built with the network's own code, then forged one field at a time.
 
+mod common;
+
+use common::{assert_not_verified, for_each_damaged, random};
 use contracts::{
     BlockRef, Caveat, Check, DocumentKind, Hash32, HeaderFacts, Reason, Status, Trust,
     VerifiedBlock,
@@ -335,13 +338,7 @@ fn random_and_cut_bytes_give_a_verdict() {
             Status::Rejected
         );
     }
-    let mut state = 0x9e37_79b9_7f4a_7c15u64;
-    let mut random = move || {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        state
-    };
+    let mut random = random();
     for round in 0..2000 {
         // Half are noise, half are the good receipt with a few bytes changed, which reaches the deeper checks.
         let mut bytes = good.clone();
@@ -356,4 +353,23 @@ fn random_and_cut_bytes_give_a_verdict() {
         verify_payment_receipt(&bytes, None);
         detect_document(&bytes);
     }
+}
+
+#[test]
+fn no_damaged_byte_leaves_the_receipt_verified() {
+    let receipt = receipt();
+    let verified = block(HEIGHT, receipt.root, TIME, 18);
+    let good = verify_payment_receipt(&receipt.bytes, Some(&verified));
+    assert_eq!(good.status, Status::Verified);
+    for_each_damaged(&receipt.bytes, |at, bytes| {
+        let verdict = verify_payment_receipt(bytes, Some(&verified));
+        assert_not_verified(&good, &verdict, at);
+    });
+}
+
+/// The tests of the WebAssembly module read this file.
+#[test]
+fn the_fixture_is_the_file_built_here() {
+    let fixture = include_str!("fixtures/payment_receipt.hex");
+    assert_eq!(fixture.trim_end(), hex::encode(receipt().bytes));
 }

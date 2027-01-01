@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::assert_well_formed_contract;
+use common::{assert_not_verified, assert_well_formed_contract, for_each_damaged};
 use contracts::{ContractFacts, DocumentKind, Reason, Status};
 use documents::{decode_contract, detect_document};
 use noid_poseidon2b::primitives::Address;
@@ -215,4 +215,27 @@ fn bad_files_give_their_code() {
     for other in [&b""[..], b"{}", br#"{"format":"other"}"#, b"NOIDOBJ"] {
         assert_eq!(detect_document(other), DocumentKind::Unknown);
     }
+}
+
+#[test]
+fn no_damaged_byte_of_a_contract_keeps_its_facts() {
+    let raw = bytes(&payment());
+    let good = decode_contract(&raw);
+    for_each_damaged(&raw, |at, bytes| {
+        assert_not_verified(&good, &decode_contract(bytes), at);
+    });
+    // The name and the proof in the JSON are not read, so only an answer is asked for.
+    let text = hex::encode(&raw);
+    for file in [wallet_json(1, &text), text.into_bytes()] {
+        for_each_damaged(&file, |_, bytes| {
+            decode_contract(bytes);
+        });
+    }
+}
+
+/// The tests of the WebAssembly module read this file.
+#[test]
+fn the_fixture_is_the_file_built_here() {
+    let fixture = include_str!("fixtures/contract.hex");
+    assert_eq!(fixture.trim_end(), hex::encode(bytes(&payment())));
 }

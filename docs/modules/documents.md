@@ -25,6 +25,8 @@ contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`; `hex` and `serde
 - The wallet shares a contract as JSON: `{"format": "parano1d-contract", "version": 1, "name", "opening_hex", "proof"}`. The 699 bytes
   are in `opening_hex`. A raw 699-byte file and its hex text are accepted too.
 - A payment receipt leaves the wallet as hex text; the same bytes as a binary file are accepted too.
+- The header that starts the epoch in a contract receipt must hash to the `epoch_anchor` of the call, else `broken_chain`. The
+  last of the later headers and the recursive proof are bound by nothing that is checked.
 - Token, trade and NFT receipts are out of scope: `unverified` with `not_supported_here`, never `rejected`.
 - `decode_contract` returns `rules` in this order. `claim_authority`, `claim_recipient`, `deadline`, `recovery_authority`,
   `recovery_recipient`, one argument each. The allowed modes, no arguments: `claim_continue`, `claim_close`,

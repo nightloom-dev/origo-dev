@@ -1,5 +1,8 @@
 //! Contract receipts built with the network's own code, then forged one field at a time.
 
+mod common;
+
+use common::{assert_not_verified, for_each_damaged};
 use contracts::{
     BlockRef, Caveat, Check, DocumentKind, Hash32, HeaderFacts, Reason, Status, Trust,
     VerifiedBlock,
@@ -7,7 +10,7 @@ use contracts::{
 use documents::{decode_contract, detect_document, verify_contract_receipt};
 use noid_chain::consensus::params::V2_ACTIVATION_HEIGHT;
 use noid_chain::tx_tree::{path_from_hashes, root_from_hashes};
-use noid_chain::{BlockHeader, block_id};
+use noid_chain::{BLOCK_HEADER_WIRE_SIZE, BlockHeader, block_id};
 use noid_poseidon2b::primitives::Address;
 use noid_tx::experimental_object::ObjectOpening;
 use noid_tx::experimental_object::applications::{
@@ -23,6 +26,7 @@ struct Receipt {
     opening: ObjectOpening,
     page: TxPage,
     header: BlockHeader,
+    epoch_start: BlockHeader,
     tx_index: u16,
     tx_count: u16,
     path: Vec<u8>,
@@ -37,8 +41,7 @@ impl Receipt {
         out.extend(self.opening.to_bytes().unwrap());
         out.extend(self.page.to_bytes().unwrap());
         out.extend(self.header.to_bytes());
-        // The header that starts the epoch is only for the recursive proof.
-        out.extend(self.header.to_bytes());
+        out.extend(self.epoch_start.to_bytes());
         out.extend(self.tx_index.to_le_bytes());
         out.extend(self.tx_count.to_le_bytes());
         out.extend(&self.path);
@@ -78,6 +81,23 @@ fn input() -> TxInput {
     }
 }
 
+/// The header that starts the epoch of the call; the call names its hash.
+fn epoch_start() -> BlockHeader {
+    BlockHeader {
+        prev_block_hash: [6; 32],
+        state_root: [7; 32],
+        tx_root: [8; 32],
+        timestamp: 1_798_761_000,
+        height: height() - 30,
+        miner_address: PAYER,
+        nonce: 3,
+        difficulty_target: [0xff; 32],
+        log_slots: 24,
+        active_slot_count: 10,
+        alloc_counter: 11,
+    }
+}
+
 /// A block of three transactions with the call in the middle.
 fn receipt(opening: ObjectOpening, page: TxPage) -> Receipt {
     let tx_id = hash_paged_spend(std::slice::from_ref(&page)).unwrap().0;
@@ -100,6 +120,7 @@ fn receipt(opening: ObjectOpening, page: TxPage) -> Receipt {
         opening,
         page,
         header,
+        epoch_start: epoch_start(),
         tx_index: 1,
         tx_count: 3,
         path: path_from_hashes(&leaves, 1).concat(),
@@ -112,7 +133,7 @@ fn receipt(opening: ObjectOpening, page: TxPage) -> Receipt {
 fn closing() -> Receipt {
     let opening = refundable_payment(PAYER, PAYEE, height() + 1000, 5);
     let page = opening
-        .build_call(input(), 77, 1, [7; 32], height(), true)
+        .build_call(input(), 77, 1, block_id(&epoch_start()), height(), true)
         .unwrap();
     receipt(opening, page)
 }
@@ -130,7 +151,7 @@ fn continuing() -> Receipt {
     };
     let opening = period_budget_wallet(PAYER, PAYEE, None, terms).unwrap();
     let page = opening
-        .build_call(input(), 77, 1, [7; 32], height(), false)
+        .build_call(input(), 77, 1, block_id(&epoch_start()), height(), false)
         .unwrap();
     receipt(opening, page)
 }
@@ -303,6 +324,11 @@ fn every_forgery_is_rejected_with_its_code() {
             Reason::MerklePath,
         ),
         (
+            "another epoch header",
+            forge(&good, &|r| r.epoch_start.nonce += 1),
+            Reason::BrokenChain,
+        ),
+        (
             "no work",
             forge(&linked, &|r| r.descendants[1].difficulty_target = [0; 32]),
             Reason::ProofOfWork,
@@ -357,4 +383,51 @@ fn every_forgery_is_rejected_with_its_code() {
             Status::Rejected
         );
     }
+}
+
+/// Damages a receipt and checks the copies that differ at one of the `places`.
+fn assert_no_copy_is_verified(receipt: &Receipt, places: impl Fn(usize) -> bool + Sync) {
+    let file = receipt.bytes();
+    let verified = block(&receipt.header, 18);
+    let good = verify_contract_receipt(&file, Some(&verified));
+    assert_eq!(good.status, Status::Verified);
+    for_each_damaged(&file, |at, bytes| {
+        if places(at) {
+            let verdict = verify_contract_receipt(bytes, Some(&verified));
+            assert_not_verified(&good, &verdict, at);
+        }
+    });
+}
+
+#[test]
+fn no_damaged_byte_leaves_the_call_verified() {
+    let receipt = closing();
+    // The recursive proof ends the file and is not checked.
+    let proof = receipt.bytes().len() - receipt.terminal.len();
+    assert_no_copy_is_verified(&receipt, |at| at < proof);
+}
+
+#[test]
+fn no_damaged_byte_of_the_later_headers_leaves_the_call_verified() {
+    let receipt = closing().with_descendants(2);
+    // The count and the first of the two headers. Nothing links to the last one, where the recursive proof ends,
+    // so only that unchecked proof speaks for it.
+    let end = receipt.bytes().len() - receipt.terminal.len() - 4 - BLOCK_HEADER_WIRE_SIZE;
+    let start = end - BLOCK_HEADER_WIRE_SIZE - 2;
+    assert_no_copy_is_verified(&receipt, |at| (start..end).contains(&at));
+}
+
+#[test]
+fn no_damaged_byte_of_a_call_that_keeps_the_contract_leaves_it_verified() {
+    // The two layouts are the same, so a sample of the places is enough for the second kind of call.
+    let receipt = continuing();
+    let proof = receipt.bytes().len() - receipt.terminal.len();
+    assert_no_copy_is_verified(&receipt, |at| at < proof && at % 13 == 0);
+}
+
+/// The tests of the WebAssembly module read this file.
+#[test]
+fn the_fixture_is_the_file_built_here() {
+    let fixture = include_str!("fixtures/contract_receipt.hex");
+    assert_eq!(fixture.trim_end(), hex::encode(closing().bytes()));
 }
