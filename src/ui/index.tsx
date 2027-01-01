@@ -2,9 +2,11 @@
 import type { ReactNode } from 'react';
 import type { BlockRef, Caveat, Check, Reason, Status, Trust } from '../contracts';
 import { formatAge, formatCount, formatTime } from './format';
+import { inkOf } from './ink';
 import { CAVEAT_TEXT, CHECK_TEXT, REASON_TEXT, STATUS_TEXT } from './text';
 
 export { formatNoid } from './format';
+export { inkOf } from './ink';
 export { useNow } from './now';
 
 const OLD_BLOCK_SECONDS = 3600n;
@@ -29,7 +31,7 @@ type VerdictCardProps = {
 export function VerdictCard({ status, reason, block, now, checked = [], notChecked = [], trust, children }: VerdictCardProps) {
   return (
     <section className={`verdict verdict-${status}`} aria-live="polite">
-      <h2>{STATUS_TEXT[status]}</h2>
+      <h2 data-ink={inkOf(status)}>{STATUS_TEXT[status]}</h2>
       {reason && <p>{REASON_TEXT[reason]}</p>}
       {children}
       {block && now !== undefined && <Block block={block} age={now - block.time} />}
