@@ -132,6 +132,10 @@ name = "documents"
 version = "0.0.0"
 dependencies = [
  "contracts",
+ "hex",
+ "noid_chain",
+ "noid_poseidon2b",
+ "noid_tx",
 ]
 
 [[package]]
