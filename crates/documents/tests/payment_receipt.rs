@@ -221,7 +221,17 @@ fn hex_text_with_spaces_and_the_bytes_are_the_same_file() {
         detect_document(&receipt.bytes),
         DocumentKind::PaymentReceipt
     );
-    for other in [&b""[..], b"NOIDOBJ3", b"{\"format\": 1}", b"0", b"abcd"] {
+    // The marker byte followed by something else is not a receipt.
+    let noise = [&[0x02][..], &[7; 64]].concat();
+    for other in [
+        &b""[..],
+        b"NOIDOBJ3",
+        b"{\"format\": 1}",
+        b"0",
+        b"abcd",
+        b"02",
+        &noise,
+    ] {
         assert_eq!(detect_document(other), DocumentKind::Unknown);
     }
 }

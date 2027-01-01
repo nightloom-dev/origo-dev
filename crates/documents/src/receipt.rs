@@ -8,7 +8,7 @@ use contracts::{
 };
 use noid_chain::consensus::params::CONSENSUS_FINALITY_DEPTH;
 use noid_chain::tx_tree::{self, TX_TREE_DEPTH};
-use noid_tx::{PagedSpendIntent, TxPage, validate_paged_spend};
+use noid_tx::{PAGED_SPEND_INTENT_MARKER, PagedSpendIntent, TxPage, validate_paged_spend};
 
 const MARKER: u8 = 0x02;
 /// The largest receipt, counted in bytes of the receipt itself and not of its hex text.
@@ -41,8 +41,16 @@ fn file_bytes(file: &[u8]) -> Result<Vec<u8>, Reason> {
     hex::decode(digits).map_err(|_| Reason::Malformed)
 }
 
+/// The marker alone is one byte in 256 of any file, so the start of the transfer is looked at too.
 pub(crate) fn is_payment_receipt(file: &[u8]) -> bool {
-    file_bytes(file).is_ok_and(|bytes| bytes.first() == Some(&MARKER))
+    file_bytes(file).is_ok_and(|bytes| {
+        let mut input = Input(&bytes);
+        input.array() == Ok([MARKER])
+            // The length of the transfer is not judged here: a wrong one is for the check to reject.
+            && input.u64().is_ok()
+            && (input.0.first() == Some(&PAGED_SPEND_INTENT_MARKER)
+                || OTHER_KINDS.iter().any(|magic| input.0.starts_with(magic)))
+    })
 }
 
 /// Without a block the best result is `well_formed`; with the block at the claimed height it can be `verified`.
@@ -73,13 +81,16 @@ pub fn verify_payment_receipt(file: &[u8], block: Option<&VerifiedBlock>) -> Ver
         return untied(Reason::BlockMismatch, &checked, facts);
     }
     checked.push(Check::MainChain);
-    let mut caveats = vec![Caveat::MayBeSpent];
-    if header.confirmations < CONSENSUS_FINALITY_DEPTH {
-        caveats.push(Caveat::BlockNotFinal);
-    }
-    if matches!(block.trust(), Trust::Checkpoint { .. }) {
-        caveats.push(Caveat::TrustsCheckpoint);
-    }
+    let shallow = header.confirmations < CONSENSUS_FINALITY_DEPTH;
+    let trusted = matches!(block.trust(), Trust::Checkpoint { .. });
+    let caveats: Vec<_> = [
+        Some(Caveat::MayBeSpent),
+        shallow.then_some(Caveat::BlockNotFinal),
+        trusted.then_some(Caveat::TrustsCheckpoint),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     Verdict::verified(header.block, &checked, &caveats, facts)
 }
 
