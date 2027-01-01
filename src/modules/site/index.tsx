@@ -23,7 +23,11 @@ const FROZEN = 'origo-frozen-proof';
 interface SiteProps {
   engine: Engine;
   /** The list of payment receipts. It checks the file it is given by itself, and keeps it only when the reader says so. */
-  receipts: ComponentType<ScreenProps & { file: Uint8Array | null }>;
+  receipts: ComponentType<ScreenProps & {
+    file: Uint8Array | null;
+    /** Told which receipt is in sight but not kept, or null. It comes back as `file` after another screen. */
+    hold: (file: Uint8Array | null) => void;
+  }>;
   /** Everything else a file can be: a contract, the recovery details of a vote, the receipt of a contract. */
   documents: ComponentType<{ result: DocumentResult }>;
 }
@@ -108,11 +112,22 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
       if (event.key === 'Tab') classList.add('keys');
     };
     const pointer = () => classList.remove('keys');
+    // The next element is entered before the last one is left, so only the way out of the page leaves the one entered last.
+    let entered: EventTarget | null = null;
+    const enter = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      entered = event.target;
+      search.current?.invite(true);
+    };
+    const leave = (event: DragEvent) => {
+      if (event.target === entered) search.current?.invite(false);
+    };
     // A file can be dropped anywhere on the page. Without this the browser would open it instead.
     const over = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
     };
     const drop = (event: DragEvent) => {
+      search.current?.invite(false);
       const file = event.dataTransfer?.files[0];
       if (!file) return;
       event.preventDefault();
@@ -120,11 +135,15 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     };
     document.addEventListener('keydown', key);
     document.addEventListener('pointerdown', pointer);
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
       document.removeEventListener('keydown', key);
       document.removeEventListener('pointerdown', pointer);
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };
@@ -189,7 +208,7 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
           </p>
         )}
         {at === 'receipts' ? (
-          <Receipts key={visit} {...given} file={receipt} />
+          <Receipts key={visit} {...given} file={receipt} hold={setReceipt} />
         ) : at === 'proof' ? (
           <ProofScreen opened={frozen} />
         ) : at === 'portfolio' ? (

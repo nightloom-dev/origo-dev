@@ -86,7 +86,7 @@ nav a::after, .act::after, .choice button::after { content: ''; position: absolu
 .words p:last-child { padding-right: var(--m); }
 .note:empty { display: none; }
 .found:last-child, .found:has(+ .note:empty) { grid-column: 2 / -1; }                             /* no note, so the sentence can be longer */
-.statement { font-weight: 600; font-size: var(--statement); line-height: 1.118; letter-spacing: -.018em; }
+.statement { overflow-wrap: anywhere; font-weight: 600; font-size: var(--statement); line-height: 1.118; letter-spacing: -.018em; }
 .long { text-wrap: balance; }                              /* it has no room for the lines of its writer, so it breaks where it wants */
 .long br { display: none; }
 .note { align-self: start; padding-top: 3px; }
@@ -169,7 +169,8 @@ thead, tbody { display: block; }
 .rows .pick th button { color: var(--grey); }
 .rows .pick:hover th button, .rows .chosen th button { color: var(--ultramarine); }
 .rows td :is(button, a) { position: relative; z-index: 1; }
-.rows td { overflow-wrap: anywhere; text-wrap: balance; }
+.rows :is(th, td) { overflow-wrap: anywhere; }
+.rows td { text-wrap: balance; }
 .rows [data-ink=proven] [data-ink=may] { color: var(--both); }
 .rows [data-ink=server] [data-ink=may] { color: var(--olive); }
 .rows td[data-ink=''], .rows td[data-ink=grey] { color: var(--grey); }

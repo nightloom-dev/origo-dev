@@ -77,10 +77,10 @@ directly: they must not import React.
 - `Header` is the whole `<header>`, one per page. `at` is the word of the open screen, `offline` changes what the field asks for.
 - `said` and `proven` are heights. The letters of `Mark` join when `proven` comes, so pass `null` while the first check is on the
   screen.
-- An address goes to `#address-…` by itself. Files, also pasted as text, go to `open(bytes)`, never into the address of the
-  page. It opens the screen, or answers why it cannot.
+- An address goes to `#address-…` by itself. Files, also pasted as text, go to `open(bytes)`, never into the page
+  address. It opens the screen or says why not.
 - A secret is erased before the next draw and goes to nobody.
-- The `search` ref: `ask(text)` for text from the page address, `read(file)` for a dropped file.
+- `search`: `ask(text)` from the page address, `invite(over)` for a held file, `read(file)` for a dropped one.
 
 ### Sheet
 
