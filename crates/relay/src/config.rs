@@ -9,6 +9,8 @@ pub struct Config {
     pub listen: SocketAddr,
     /// `RELAY_NODE`: the JSON-RPC address of the node.
     pub node: Uri,
+    /// `RELAY_TRUST_PROXY=1`: the client address is the one a reverse proxy wrote into `X-Forwarded-For`.
+    pub trust_proxy: bool,
 }
 
 impl Config {
@@ -26,6 +28,7 @@ impl Config {
                 .ok()
                 .filter(|uri: &Uri| uri.scheme_str() == Some("http") && uri.host().is_some())
                 .ok_or("RELAY_NODE is not an http:// URL")?,
+            trust_proxy: read("RELAY_TRUST_PROXY", "0") == "1",
         })
     }
 }

@@ -114,7 +114,8 @@ describe('the coins of an address', () => {
       },
     });
     expect(server.requests).toContain('/v1/headers?from=4965&count=46');
-    expect(stand.forgotten).toEqual([3]);
+    // The chain stays for the next address at this tip.
+    expect(stand.forgotten).toEqual([]);
   });
 
   test('an address without slots is left to the core, with an empty proof at the tip', async () => {

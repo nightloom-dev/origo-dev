@@ -6,11 +6,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
-use axum::body::{Body, Bytes, to_bytes};
-use axum::http::{HeaderMap, Method, Request, StatusCode, Uri};
-use hyper_util::client::legacy::Client;
-use hyper_util::rt::TokioExecutor;
-use relay::{Node, router};
+mod common;
+
+use axum::body::Body;
+use axum::http::{HeaderMap, Method, StatusCode, Uri};
+use common::{send, serve};
+use relay::{Limits, Node, router};
 use tokio::net::TcpListener;
 
 const ANSWER: &str = r#"{"jsonrpc":"2.0","id":1,"result":9007199254740993}"#;
@@ -19,13 +20,6 @@ const ANSWER: &str = r#"{"jsonrpc":"2.0","id":1,"result":9007199254740993}"#;
 const WAIT: Duration = Duration::from_secs(30);
 
 type Seen = Arc<Mutex<Vec<(HeaderMap, String)>>>;
-
-async fn serve(app: Router) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    format!("http://{address}")
-}
 
 /// A relay in front of a node that records every request and answers `ANSWER`.
 async fn start() -> (String, Seen) {
@@ -39,26 +33,12 @@ async fn start() -> (String, Seen) {
     )
     .await;
     (
-        serve(router(Node::new(node.parse::<Uri>().unwrap()), WAIT)).await,
+        serve(router(
+            Node::new(node.parse::<Uri>().unwrap()),
+            Limits::default(),
+        ))
+        .await,
         seen,
-    )
-}
-
-async fn send(method: Method, url: &str, body: impl Into<Body>) -> (StatusCode, HeaderMap, Bytes) {
-    let client = Client::builder(TokioExecutor::new()).build_http::<Body>();
-    let request = Request::builder()
-        .method(method)
-        .uri(url)
-        .header("origin", "https://example.org");
-    let response = client
-        .request(request.body(body.into()).unwrap())
-        .await
-        .unwrap();
-    let (parts, body) = response.into_parts();
-    (
-        parts.status,
-        parts.headers,
-        to_bytes(Body::new(body), usize::MAX).await.unwrap(),
     )
 }
 
@@ -130,7 +110,7 @@ async fn a_dead_node_is_a_bad_gateway() {
         .local_addr()
         .unwrap();
     let node = Node::new(format!("http://{address}").parse().unwrap());
-    let relay = serve(router(node, WAIT)).await;
+    let relay = serve(router(node, Limits::default())).await;
     let (status, _, answer) = send(
         Method::POST,
         &format!("{relay}/rpc"),
@@ -177,7 +157,14 @@ async fn stall(address: String) -> TcpStream {
 #[tokio::test]
 async fn a_body_that_never_arrives_is_refused_and_the_connection_closed() {
     let node = Node::new("http://127.0.0.1:9".parse().unwrap());
-    let relay = serve(router(node, Duration::from_millis(100))).await;
+    let relay = serve(router(
+        node,
+        Limits {
+            body_wait: Duration::from_millis(100),
+            ..Limits::default()
+        },
+    ))
+    .await;
     let mut stream = stall(relay.trim_start_matches("http://").into()).await;
     let answer = tokio::task::spawn_blocking(move || {
         let mut answer = String::new();
@@ -198,7 +185,7 @@ async fn a_silent_client_does_not_hold_up_the_stop() {
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(relay::serve(
         listener,
-        router(node, WAIT),
+        router(node, Limits::default()),
         async move {
             stopped.await.unwrap();
         },

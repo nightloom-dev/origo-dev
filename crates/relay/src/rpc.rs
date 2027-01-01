@@ -1,7 +1,5 @@
 //! `POST /rpc`: the few reading methods of the node, and nothing else.
 
-use std::time::Duration;
-
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
 use axum::http::header;
@@ -9,8 +7,8 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::App;
 use crate::error::ApiError;
-use crate::node::Node;
 
 const MAX_BODY: usize = 16 * 1024;
 
@@ -36,17 +34,21 @@ struct Call {
     params: Value,
 }
 
-pub async fn handle(
-    State((node, body_wait)): State<(Node, Duration)>,
-    body: Body,
-) -> Result<Response, ApiError> {
-    let body = tokio::time::timeout(body_wait, to_bytes(body, MAX_BODY))
+pub async fn handle(State(app): State<App>, body: Body) -> Result<Response, ApiError> {
+    let body = tokio::time::timeout(app.limits.body_wait, to_bytes(body, MAX_BODY))
         .await
         .map_err(|_| ApiError::BadRequest)?
         .map_err(|_| ApiError::TooLarge)?;
     let call = allowed_call(&body).ok_or(ApiError::MethodNotAllowed)?;
     let request = serde_json::to_vec(&call).map_err(|_| ApiError::MethodNotAllowed)?;
-    let answer = node.send(request).await.map_err(|_| ApiError::NodeDown)?;
+    // A proof asked for here waits in the same queue, or it would make the node refuse the ones that do.
+    let answer = if call.method == "paranoid_getSlotProof" {
+        app.proofs
+            .send(&app.node, request, app.limits.busy_wait)
+            .await?
+    } else {
+        app.node.send(request).await?
+    };
     Ok(([(header::CONTENT_TYPE, "application/json")], answer).into_response())
 }
 

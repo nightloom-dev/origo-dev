@@ -57,7 +57,7 @@ describe('VerdictCard', () => {
 
   test('shows the block and its age, and warns only past an hour', () => {
     const fresh = text(<VerdictCard status="verified" block={BLOCK} now={BLOCK.time + 3600n} />);
-    expect(fresh).toContain('Block 300,000, 1 hour ago');
+    expect(fresh).toContain('Block 300 000, 1 hour ago');
     expect(fresh).toContain(BLOCK.hash);
     expect(fresh).not.toContain(OLD);
     expect(text(<VerdictCard status="verified" block={BLOCK} now={BLOCK.time + 3601n} />)).toContain(OLD);
@@ -70,7 +70,7 @@ describe('VerdictCard', () => {
         trust={{ kind: 'checkpoint', publisher: 'nightloom', publishedAt: BLOCK.time, height: BLOCK.height }}
       />,
     );
-    expect(card).toContain('Checkpoint at block 300,000, signed by nightloom, published 2027-01-01 00:00 UTC.');
+    expect(card).toContain('Checkpoint at block 300 000, signed by nightloom, published 2027-01-01 00:00 UTC.');
   });
 
   test('names the recursive proof when trust rests on it', () => {
@@ -84,9 +84,9 @@ describe('formats', () => {
     [0n, '0 NOID'],
     [1n, '0.000001 NOID'],
     [1_000_000n, '1 NOID'],
-    [2n ** 64n - 1n, '18,446,744,073,709.551615 NOID'],
+    [2n ** 64n - 1n, '18 446 744 073 709.551615 NOID'],
   ])('prints %s micro-NOID exactly', (micro, shown) => {
-    expect(formatNoid(micro)).toBe(shown);
+    expect(formatNoid(micro)).toBe(shown.replaceAll(' ', '\u00a0'));
   });
 
   test.each([
@@ -97,7 +97,7 @@ describe('formats', () => {
     [7200n, '2 hours ago'],
     [86400n, '1 day ago'],
   ])('reads an age of %s seconds', (seconds, shown) => {
-    expect(formatAge(seconds)).toBe(shown);
+    expect(formatAge(seconds).replace('\u00a0', ' ')).toBe(shown);
   });
 
   test('prints a time that no date can hold instead of failing', () => {

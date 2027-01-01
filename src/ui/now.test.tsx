@@ -21,12 +21,12 @@ function Card() {
 
 test('the age of a block grows while the page stays open, up to the warning', () => {
   render(<Card />);
-  screen.getByText('Block 300,000, 2 minutes ago');
+  screen.getByText('Block 300 000, 2 minutes ago');
   act(() => vi.advanceTimersByTime(60_000));
-  screen.getByText('Block 300,000, 3 minutes ago');
+  screen.getByText('Block 300 000, 3 minutes ago');
   expect(screen.queryByText(/more than an hour old/)).toBeNull();
   act(() => vi.advanceTimersByTime(3_600_000));
-  screen.getByText('Block 300,000, 1 hour ago');
+  screen.getByText('Block 300 000, 1 hour ago');
   screen.getByText(/more than an hour old/);
 });
 

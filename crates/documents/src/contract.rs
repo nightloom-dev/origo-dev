@@ -11,6 +11,7 @@ use noid_tx::experimental_object::{OPENING_BYTES, ObjectError, ObjectOpening};
 use serde_json::Value;
 
 use crate::receipt::file_bytes;
+use crate::template::recognise;
 
 const MAGIC: &[u8] = b"NOIDOBJ3";
 const FORMAT: &str = "parano1d-contract";
@@ -53,7 +54,12 @@ fn opening(file: &[u8]) -> Result<ObjectOpening, Reason> {
             .ok_or(Reason::Malformed)?;
         bytes = hex::decode(digits).map_err(|_| Reason::Malformed)?;
     }
-    ObjectOpening::from_bytes(&bytes).map_err(|error| match error {
+    parse_opening(&bytes)
+}
+
+/// The 699 bytes themselves.
+pub(crate) fn parse_opening(bytes: &[u8]) -> Result<ObjectOpening, Reason> {
+    ObjectOpening::from_bytes(bytes).map_err(|error| match error {
         ObjectError::Version => Reason::UnsupportedVersion,
         _ => Reason::Malformed,
     })
@@ -74,7 +80,7 @@ pub fn decode_contract(file: &[u8]) -> Verdict<ContractFacts> {
     }
 }
 
-fn facts(opening: &ObjectOpening) -> ContractFacts {
+pub(crate) fn facts(opening: &ObjectOpening) -> ContractFacts {
     let mut parties = Vec::new();
     for party in [
         opening.claim_authority,
@@ -87,11 +93,12 @@ fn facts(opening: &ObjectOpening) -> ContractFacts {
             parties.push(party);
         }
     }
+    let template = recognise(opening);
     ContractFacts {
         address: opening.root().to_bech32(),
-        template: None,
+        template: template.as_ref().map(|known| known.name.into()),
         parties,
-        unlock_height: None,
+        unlock_height: template.and_then(|known| known.unlock_height),
         rules: rules(opening),
     }
 }
