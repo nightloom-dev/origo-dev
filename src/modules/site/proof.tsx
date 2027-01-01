@@ -73,8 +73,6 @@ function view({ verdict, trust, places }: FrozenResult, says: Says, one?: Place)
     said: ok ? `${who} held\nthis much NOID.` : 'The file says\nthis much NOID was there.',
     found: ok ? `Your device checked it at block ${block}.\nIt holds when nobody remembers that block.` : lie ? `Your device could verify only ${formatAmount(held)}.\n${why}` : why,
     foundInk: ok || lie ? 'proven' : 'device',
-    note: AUTHOR,
-    noteInk: 'device',
     big: lie ? { ...number, truth } : { ...number, proven: ok },
     facts,
     proof: {
@@ -132,6 +130,7 @@ function Snapshot({ result, says }: { result: FrozenResult; says: Says }) {
         ),
         name: 'Places',
         rows: [all, ...rows.map(row)],
+        after: <p data-ink="device" style={{ padding: '12px var(--m) 0' }}>{AUTHOR}</p>,
       }]}
     />
   );
