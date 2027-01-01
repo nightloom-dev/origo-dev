@@ -28,6 +28,11 @@ export function startLive(page: Document, open = (url: string) => location.assig
       if (form === find) status.textContent = says?.[0] ?? ''; else status.innerHTML = html ?? '';
       for (const [el, was] of asks) el.innerHTML = html ?? was;
     };
+    const askAgain = () => {                               // once the reader has left the header, its question comes back
+      if (form !== find || page.activeElement === input) return;
+      clearTimeout(later);
+      later = window.setTimeout(answer, 4000);
+    };
     const mirror = () => {                                 // the same letters in white, for the moment when ink runs under them
       if (form !== find) return;
       typed.textContent = input.value;
@@ -40,7 +45,7 @@ export function startLive(page: Document, open = (url: string) => location.assig
       mirror();
     }, { signal });
     input.addEventListener('focus', mirror, { signal });
-    input.addEventListener('blur', () => { mirror(); if (form === find) later = window.setTimeout(answer, 4000); }, { signal });
+    input.addEventListener('blur', () => { mirror(); askAgain(); }, { signal });
     form.addEventListener('submit', e => {
       e.preventDefault();
       if (!input.value.trim()) return;
@@ -50,6 +55,7 @@ export function startLive(page: Document, open = (url: string) => location.assig
       if (form === find || read.kind === 'secret') input.value = '';
       mirror();
       answer(read.kind === 'secret' ? SECRET : UNKNOWN);
+      askAgain();                                          // a click on the button took the focus before the answer came
     }, { signal });
   }
   $('.on-ink .find').addEventListener('click', () => $('#find').focus({ preventScroll: true }), { signal });

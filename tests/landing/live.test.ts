@@ -93,6 +93,21 @@ test('the white copy of the header follows the field, and its question comes bac
   expect(text('.on-ink .asks')).toBe('Paste an address or receipt');
 });
 
+test.each(['not an address', KEY])('the question of the header comes back after an answer to a click on the button: %s', (value) => {
+  const field = $<HTMLInputElement>('#find');
+  field.focus();
+  field.value = value;
+  field.blur();
+  vi.advanceTimersByTime(100);
+  submit(field);
+  vi.advanceTimersByTime(3999);
+  expect($('form.find').classList.contains('answered')).toBe(true);
+  vi.advanceTimersByTime(1);
+  expect($('form.find').classList.contains('answered')).toBe(false);
+  expect(text('.on-ink .asks')).toBe('Paste an address or receipt');
+  expect(text('.find [role=status]')).toBe('');
+});
+
 test('without a network the example receipt is not called proven', () => {
   const before = text('.do');
   window.dispatchEvent(new Event('offline'));
