@@ -46,7 +46,9 @@ describe('the built site', () => {
     expect(urls).toEqual([FONT]);
     expect(css).not.toContain('@import');
     for (const page of ['index.html', 'app/index.html']) {
-      expect(await readFile(page, 'utf8')).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
+      // A link asks nobody until the reader follows it. Everything else with an address is loaded at once.
+      const loaded = (await readFile(page, 'utf8')).replace(/<a\s[^>]*>/g, '');
+      expect(loaded).not.toMatch(/(?:src|href|action)="(?:https?:)?\/\//);
     }
   });
 });

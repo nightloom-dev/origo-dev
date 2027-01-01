@@ -13,6 +13,10 @@ The page for visitors at `/`: the scenes, the plain sheet below them and the fie
 
 `startLanding(document)`, called by `src/app/landing.ts`. The markup is the static `index.html`.
 
+Until the film is here, `startLanding` shows the first scene only and lets the sheet follow right under it.
+
+`landing.css` is the page, `plain.css` is loaded only without scripts. `index.html` links both.
+
 ## Depends on
 
 src/contracts, src/ui.
