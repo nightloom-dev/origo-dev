@@ -25,6 +25,20 @@ browser  ── 80, 443 ──> site ── /v1, /rpc ──> relay ──> RPC
 - Docker Engine 25 or later with Compose, and Git.
 - TCP ports 9600 (other nodes), 80 and 443 (the site), open in the firewall. Nothing else.
 
+## The checkpoint
+
+The site checks the chain from a signed list of blocks, `/checkpoint.json`. It trusts only the signature of its publisher,
+so you cannot make your own. The publisher's file belongs in `public/checkpoint.json` of this repository and is built into
+the site. It is not published yet: until it is, the site runs but cannot verify anything.
+
+If your clone has no such file and you got one from the publisher, put it there before the first start. After adding or
+replacing it later, rebuild with `docker compose up -d --build`; without `--build` the old site keeps running.
+
+## Settings
+
+Write settings to the file `.env` in `deploy/`, one per line. Compose reads it on every command, so an update keeps them.
+A variable typed in front of one command is forgotten by the next.
+
 ## Start without a node
 
 ```bash
@@ -36,8 +50,12 @@ docker compose up -d
 The first start builds the three images. The node is compiled from source with its proof matrices inside, so it takes a while;
 later starts use the finished images. Every file downloaded for it is checked against a SHA-256 in `node.Dockerfile`.
 
-The site is on `http://<this machine>/`, the app on `/app/`. If ports 80 or 443 are taken, set `HTTP_PORT` and
-`HTTPS_PORT`, for example `HTTP_PORT=8080 HTTPS_PORT=8443 docker compose up -d`.
+The site is on `http://<this machine>/`, the app on `/app/`. If ports 80 or 443 are taken, choose others:
+
+```bash
+printf 'HTTP_PORT=8080\nHTTPS_PORT=8443\n' >> .env
+docker compose up -d
+```
 
 ## Start next to your own node
 
@@ -51,7 +69,8 @@ cd origo/deploy
 docker compose -f own-node.yml up -d
 ```
 
-Another RPC address: `RELAY_NODE=http://127.0.0.1:1234`. The relay listens on `127.0.0.1:8787` of the machine. For the
+If the RPC of your node has another address, add it before you start, for example
+`echo 'RELAY_NODE=http://127.0.0.1:1234' >> .env`. The relay listens on `127.0.0.1:8787` of the machine. For the
 relay alone, behind a web server of your own, add `relay` to the command; that server has to pass `/v1/` and `/rpc` under
 the address of the site and to set `X-Forwarded-For` to the address of the visitor.
 
@@ -63,20 +82,17 @@ Both containers use the network of the machine, so `HTTP_PORT` does not apply he
 Point a domain at the machine and name it:
 
 ```bash
-echo 'SITE_ADDRESS=relay.example.org' > .env
+echo 'SITE_ADDRESS=relay.example.org' >> .env
 docker compose up -d
 ```
 
 Caddy gets a certificate from Let's Encrypt and renews it; ports 80 and 443 must be reachable from the internet. The
 proxy is `Caddyfile`, a copy of which works in front of any other setup.
 
-## The checkpoint
-
-The site checks the chain from a signed list of blocks, `/checkpoint.json`. It trusts only the signature of its publisher,
-so you cannot make your own. Put the file into `../public/` before you build; without it the site cannot verify anything.
+With `compose.yml`, give the domain an A record and no AAAA record. Its network is IPv4 only, so all visitors arriving over
+IPv6 would look like one address and share one request limit.
 
 ## Wait for the network
-
 
 ```bash
 docker compose ps
@@ -99,6 +115,9 @@ curl http://localhost/v1/tip    # the same answer through the site
 ```
 
 It answers with the height and the hash of the last block. A new block comes about every 30 seconds, so the height grows.
+
+The second line is for plain HTTP on port 80. With another `HTTP_PORT`, ask `http://localhost:<that port>/v1/tip`. With a
+domain in `SITE_ADDRESS`, ask `https://<your domain>/v1/tip`, adding `:<port>` if you changed `HTTPS_PORT`.
 
 The relay only reads. Anything else is refused before it reaches the node:
 
