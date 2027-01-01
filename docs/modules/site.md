@@ -25,4 +25,7 @@ src/contracts, src/ui.
 - States of every screen: computing, verified, not verified, forgery, server down, server behind.
 - 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.
+- A new screen takes `ScreenProps` and goes into `SCREENS` in `index.tsx`. `Plain` holds the screens that do not use `Sheet` yet.
+- A file opens its own screen and lives in memory until the page is closed: receipts on `#receipts`, a contract and the
+  recovery details of a vote on `#contract`. It never gets into the page address or the storage by itself.
 - Only `src/app` may import the document screens and pass them in.
