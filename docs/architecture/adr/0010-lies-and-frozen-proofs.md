@@ -35,7 +35,8 @@ screen is the one of the verdict. `playLie` takes:
 `{format: "origo-frozen-proof", version: 1, checkpoint, headers, places: [{name, address, proofs: [SlotProof]}]}`.
 `checkpoint` is the signed file as published, `headers` is base64 of the raw headers from 35 before the newest entry to the block.
 
-- No total is stored: amounts are those of the proofs. An address named twice is `malformed`.
+- No total is stored: amounts are those of the proofs. An address named twice is `malformed`, and so is a coin
+  (`slotIndex`) named twice in one place: each proof would hold, and the sum would double.
 - `checkFrozen` makes no request. It runs `verifyHeaderChain`, then `verifySlots` on the last block. One bad place refuses the
   file. Another kind of file is `unverified` with `not_supported_here`, a newer version with `unsupported_version`.
 - `freeze` fetches all proofs at one tip, runs `checkFrozen` on the bytes it made and returns them only when `verified`. Places
