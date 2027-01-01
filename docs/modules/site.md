@@ -25,6 +25,9 @@ src/contracts, src/ui.
 - Address is `address.tsx`. Black only for a verified answer of a server that is not behind. "From block 0" only for a proven history.
 - States of every screen: computing, verified, not verified, forgery, server down, server behind.
 - 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored.
+- Check shows the real stages of `checkTip`. The stages carry no height, so the number is empty until the first answer comes.
+  Its plate (`plate.ts`) crosses the page once, only during the first check, and a wheel or a key removes it.
+- "From block 0" and "No server was trusted" appear only with `trust.kind = history_step`.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.
 - Portfolio checks its addresses one after another (`places.ts`). Amounts are added up in black only when all of them are
   proven at the same block: between two blocks a coin can move from one address to another. An address that fails is named,
