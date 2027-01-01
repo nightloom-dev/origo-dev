@@ -63,7 +63,8 @@ test('a damaged entry does not take the good ones with it', () => {
 
 test.each([KEY, PHRASE, `seed: ${PHRASE}`, NUMBERED])('a secret never gets into the store: %s', (secret) => {
   const store = createStore();
-  const file = new TextEncoder().encode(secret);
+  // The encoder of jsdom answers with an array of another realm, which the store drops whatever is in it.
+  const file = new Uint8Array(new TextEncoder().encode(secret));
   store.keep({
     watch: [{ address: secret, note: '' }, { address: ADDRESS, note: secret }],
     contracts: [{ file, note: '' }, { file: FILE, note: secret }],
