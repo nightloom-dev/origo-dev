@@ -6,7 +6,7 @@
 
 - Checks: Rust 1.96.0, edition 2024, compiled to one `wasm32-unknown-unknown` module without wasm-bindgen.
 - Network rules: unchanged files of Parano1d at a pinned commit in `vendor/`, outside the workspace.
-- Site: TypeScript strict, React 19, Vite; the checks run in a Web Worker.
+- Site: TypeScript strict, React 19, Vite; the checks run in a Web Worker. Two static pages: landing `/`, app `/app/`.
 - Relay: Rust, read-only, next to a Parano1d node that listens on `127.0.0.1` only.
 
 ## Modules
@@ -18,9 +18,10 @@
 | documents | payment receipts, contracts, voting files, contract receipts | artem | `docs/modules/documents.md` |
 | wasm | the one WebAssembly module, its binding `src/core` | naezo | `docs/modules/wasm.md` |
 | engine | Web Worker: fetches from the relay, calls the core | naezo | `docs/modules/engine.md` |
-| ui | shared components: verdict, block and age, caveats | naezo | `docs/modules/ui.md` |
-| site | shell, input line, Address, Watchlist, What is verified | naezo | `docs/modules/site.md` |
-| docscreens | Receipt and Contract screens | artem | `docs/modules/docscreens.md` |
+| ui | the foundation of every screen: font, inks, digits, number, motion, sheet, header, search, browser lists | naezo | `docs/modules/ui.md` |
+| site | the app at `/app/`: shell, Check, Address, Portfolio, Lie lab, Frozen proof; hidden Name and Vaults | naezo | `docs/modules/site.md` |
+| landing | the page at `/` | naezo | `docs/modules/landing.md` |
+| docscreens | Receipts, Contract and Developers screens | artem | `docs/modules/docscreens.md` |
 | sdk | the npm package and `RpcTransport` | artem | `docs/modules/sdk.md` |
 | relay | read-only HTTP relay, Docker, node | artem | `docs/modules/relay.md` |
 
@@ -46,6 +47,9 @@ Coins of an address:
 
 Document: documents find the kind and check the form first (`well_formed`); the engine then fetches the headers from the
 nearest checkpoint entry to the claimed height and repeats the check with the verified block.
+
+The newest block (`checkTip`): steps 1–3 without slots. The engine keeps that chain and uses it for the addresses checked
+at the same tip.
 
 A failure of the network or the server is an `Outcome` with `ok: false`, never a verdict.
 

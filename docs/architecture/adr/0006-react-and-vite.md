@@ -16,7 +16,7 @@ The spec names React pages and a Web Worker. Two people build screens in paralle
   to `package.json` by the first task that uses them.
 - No router, state library, CSS framework or component library: five screens and one worker do not need them. The screen is
   chosen by the hash of the address, so the site works from any static server.
-- Nothing is loaded from other servers: no fonts, analytics or CDN.
+- Nothing is loaded from other servers: no fonts, analytics or CDN. Our own font and the two pages: ADR-0009.
 
 ## Consequences
 
