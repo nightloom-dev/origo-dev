@@ -1,15 +1,19 @@
 // Times the checks of headers and coins in real browsers: `node crates/wasm/bench/run.mjs`.
 // CHROMIUM_PATH starts another Chromium than the one of this playwright version.
-// The first run mines the synthetic headers, which takes a few minutes; they are kept in target/bench.
+// The first run mines the synthetic headers, which takes a few minutes. They are kept in target/bench under the hash of
+// bench_data.rs, so an edited generator mines them again. Delete that directory after a change of the header or
+// checkpoint format, which the hash does not see.
 /* global console, process, URL, window */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { cpus, totalmem, type, release } from 'node:os';
 import { chromium, webkit } from '@playwright/test';
 
 const RUNS = 5;
 const ROOT = new URL('../../../', import.meta.url).pathname;
-const DATA = `${ROOT}target/bench`;
+const GENERATOR = readFileSync(`${ROOT}crates/wasm/examples/bench_data.rs`);
+const DATA = `${ROOT}target/bench/${createHash('sha256').update(GENERATOR).digest('hex').slice(0, 16)}`;
 const WASM = `${ROOT}target/wasm32-unknown-unknown/release/examples/bench.wasm`;
 
 const cargo = (...args) => execFileSync('cargo', args, { cwd: ROOT, stdio: 'inherit' });
