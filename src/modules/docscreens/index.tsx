@@ -2,6 +2,7 @@ import type { DocumentResult } from '../../contracts';
 import { ProofAction, Sheet, VerdictCard } from '../../ui';
 import { receiptView } from './receipt';
 
+export { DevelopersScreen } from './developers';
 export { ReceiptsScreen } from './receipts';
 
 /** Shows the result of checking a dropped file. */
