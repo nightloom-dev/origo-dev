@@ -4,7 +4,8 @@
 //! header that starts the epoch, the index and count of the transaction, the Merkle path, for the second magic only a
 //! counted list of later headers, then the length of the recursive proof and the proof, which ends the file.
 //!
-//! The recursive proof is not checked, and the epoch header only matters to it.
+//! The recursive proof is not checked. The call names the hash of the header that starts its epoch, so that header
+//! is compared with it.
 
 use contracts::{Caveat, Check, ContractReceiptFacts, Hash32, Reason, Verdict, VerifiedBlock};
 use noid_chain::consensus::{params::v2_active, pow::validate_pow};
@@ -27,6 +28,7 @@ struct Receipt {
     opening: ObjectOpening,
     page: TxPage,
     header: BlockHeader,
+    epoch_start: BlockHeader,
     tx_index: u16,
     tx_count: u16,
     path: [[u8; 32]; TX_TREE_DEPTH],
@@ -98,7 +100,7 @@ fn parse(file: &[u8]) -> Result<Receipt, Reason> {
     let opening = parse_opening(input.take(OPENING_BYTES)?)?;
     let page = TxPage::from_bytes(input.take(TX_BODY_WIRE_SIZE)?).map_err(|_| Reason::Malformed)?;
     let block_header = header(&mut input)?;
-    header(&mut input)?;
+    let epoch_start = header(&mut input)?;
     let tx_index = u16::from_le_bytes(input.array()?);
     let tx_count = u16::from_le_bytes(input.array()?);
     let path = input.path()?;
@@ -120,6 +122,7 @@ fn parse(file: &[u8]) -> Result<Receipt, Reason> {
         opening,
         page,
         header: block_header,
+        epoch_start,
         tx_index,
         tx_count,
         path,
@@ -138,6 +141,9 @@ fn check(receipt: &Receipt) -> Result<(CheckedTransition, [u8; 32]), Reason> {
         .check_call(&receipt.page, receipt.header.height)
         .map_err(|_| Reason::ContractCall)?;
     let tx_id = included(receipt)?;
+    if block_id(&receipt.epoch_start) != receipt.page.body.epoch_anchor {
+        return Err(Reason::BrokenChain);
+    }
     let mut parent = &receipt.header;
     for child in &receipt.descendants {
         if parent.height.checked_add(1) != Some(child.height)
@@ -195,6 +201,10 @@ mod tests {
             .check_call(&receipt.page, receipt.header.height)
             .unwrap();
         included(&receipt).unwrap();
+        assert_eq!(
+            block_id(&receipt.epoch_start),
+            receipt.page.body.epoch_anchor
+        );
 
         let verdict = verify_contract_receipt(&file, None);
         assert_eq!(
