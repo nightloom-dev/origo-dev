@@ -336,7 +336,7 @@ describe('routes', () => {
     expect(window.location.hash).toBe(hash);
   });
 
-  test.each(['#vaults', '#vaults-votes', '#name', '#name-mira', '#nothing', '#constructor', '#/address/'])('%s leads to Check', async (hash) => {
+  test.each(['#vaults', '#vaults-funds', '#vaults-exchange', '#vaults-pools', '#vaults-votes', '#name', '#name-mira', '#nothing', '#constructor', '#/address/'])('%s leads to Check', async (hash) => {
     open();
     await go('#lab');
     await go(hash);
