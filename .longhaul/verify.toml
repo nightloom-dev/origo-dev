@@ -1,10 +1,10 @@
-# Шаги стека для scripts/verify (профиль ts). Порядок = порядок выполнения.
+# Шаги стека для scripts/verify (TypeScript и Rust в одном репозитории). Порядок = порядок выполнения.
 # `fast` — шаг входит в `verify --fast` (локальный набор воркера; строка — своя команда для него),
 # остальное идёт в CI. `report` + `format` (jscpd | knip) — красный только за находки в строках этой ветки.
 # `needs_env` — шаг без этой переменной не запускается и попадает в «не прогнано». Env шагов:
 # $LONGHAUL_BASE_SHA, $LONGHAUL_MODULE, $LONGHAUL_PATHS (пути модуля ветки воркера из OWNERS).
 # Пути, которые ветка воркера не меняет (в дополнение к базовым из scripts/lhlib.py).
-worker_protected = ["src/contracts/", ".dependency-cruiser.cjs", "eslint.config.js", "tsconfig.json", "playwright.config.ts", "vitest.config.ts", "knip.json", ".gitleaks.toml", ".gitleaksignore"]
+worker_protected = ["src/contracts/", "Cargo.toml", "rust-toolchain.toml", "crates/contracts/", "crates/arch-tests/", "deny.toml", "clippy.toml", ".dependency-cruiser.cjs", "eslint.config.js", "tsconfig.json", "playwright.config.ts", "vitest.config.ts", "knip.json", ".gitleaks.toml", ".gitleaksignore"]
 
 [[step]]
 name = "build"
@@ -17,18 +17,51 @@ run = "npm run -s lint"
 fast = true
 
 [[step]]
+name = "rust-build"
+run = "cargo build -q --workspace --all-targets"
+
+# The checks must run in a browser: what goes there has no C libraries, files or threads. Add every such crate with -p.
+[[step]]
+name = "rust-wasm"
+run = "cargo build -q --target wasm32-unknown-unknown -p contracts"
+
+# clippy -D warnings заодно typecheck и мёртвый код (dead_code, unused_*).
+[[step]]
+name = "rust-lint"
+run = "cargo clippy -q --workspace --all-targets -- -D warnings"
+fast = true
+
+[[step]]
 name = "arch"
 run = "npm run -s arch"
+
+[[step]]
+name = "rust-arch"
+run = "cargo test -q -p arch-tests"
 
 [[step]]
 name = "test"
 run = "npm run -s test"
 fast = "npx vitest run --passWithNoTests $LONGHAUL_PATHS"
 
+# --fast: тесты крейтов модуля ветки (имена пакетов — из Cargo.toml путей модуля в OWNERS), иначе всё
+[[step]]
+name = "rust-test"
+run = "cargo test -q --workspace --exclude arch-tests"
+fast = "cargo test -q $(for d in $LONGHAUL_PATHS; do sed -n 's/^name *= *\"\\(.*\\)\"/-p \\1/p' \"$d/Cargo.toml\" 2>/dev/null | head -1; done)"
+
+[[step]]
+name = "rust-deny"
+run = "if command -v cargo-deny >/dev/null; then cargo deny check; elif [ -n \"$CI\" ]; then echo 'cargo-deny не установлен'; exit 1; else echo 'longhaul:skip cargo-deny не установлен — проверит CI'; fi"
+
+[[step]]
+name = "rust-deadcode"
+run = "if command -v cargo-machete >/dev/null; then cargo machete; elif [ -n \"$CI\" ]; then echo 'cargo-machete не установлен'; exit 1; else echo 'longhaul:skip cargo-machete не установлен — проверит CI'; fi"
+
 # Дубли кода (L27): новый клон в строках ветки — красный.
 [[step]]
 name = "duplicates"
-run = "npx jscpd --silent --absolute --reporters json --output .longhaul/tmp/jscpd src"
+run = "npx jscpd --silent --absolute --reporters json --output .longhaul/tmp/jscpd src crates"
 report = ".longhaul/tmp/jscpd/jscpd-report.json"
 format = "jscpd"
 
@@ -51,7 +84,13 @@ run = "npx playwright test"
 when = "e2e/*.spec.ts"
 
 [test_count]
-run = "npx vitest list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'"
+# Сумма тестов vitest и cargo. База считается во временной worktree со своим target/ в $LONGHAUL_CACHE: общий с основным
+# checkout target/ даёт cargo устаревшие бинарники.
+run = """
+ts=$(npx vitest list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
+rs=$(cargo test -q --workspace --target-dir "${LONGHAUL_CACHE:-.}/target" -- --list --format terse 2>/dev/null | grep -c ': test$')
+echo $((ts + rs))
+"""
 
 # Известные флаки: шаг повторяется один раз, повтор виден в выводе. <шаг> = "<задача bd: что мигает>"
 [flaky]
@@ -60,20 +99,20 @@ run = "npx vitest list --json --passWithNoTests 2>/dev/null | python3 -c 'import
 # Процесс проекта (scripts/hydrate, scripts/land).
 [process]
 commits = "conventional"  # коммиты и PR по-английски: `feat(web): …` ≤72 символов. Нет строки — `<id>: <название>`
-public = ""           # "owner/repo" — публичный репозиторий: scripts/release кладёт туда готовые куски без кухни агентов
+public = "nightloom-dev/origo"           # "owner/repo" — публичный репозиторий: scripts/release кладёт туда готовые куски без кухни агентов
 private = []          # ещё пути, которым туда нельзя (к PRIVATE в scripts/lhlib.py); файлы только для него — .longhaul/public/
 gates = false         # режим хакатона: вехи подряд, людей и соседа не ждём; true — гейты людей и peer_approve
 state_chars = 4000    # лимит STATE машины в bd
 verify = "ci"         # ci: воркер — verify --fast и push, полный verify — CI на SHA; local: CI не стартует (биллинг)
 neighbor_timeout = 4  # ч: сосед молчит дольше — вопрос уходит людям (to:human)
-contracts = ["src/contracts/"]  # правка: land сообщает соседу; при gates = true — только с его peer_approve
+contracts = ["src/contracts/", "crates/contracts/"]  # правка: land сообщает соседу; при gates = true — только с его peer_approve
 
 # Тяжёлое — только в CI (при verify = "ci"): хук guard отказывает Bash-командам Claude вне CI ($CI пуст), если
 # команда или тело npm-скрипта, который она запускает (`npm test`, `npm run e2e`), совпала с шаблоном из `deny`
 # (регэксп Python; текст в кавычках не считается). `scripts/verify --local` Claude запрещён всегда. Человек в
 # своём терминале запускает что угодно.
 [heavy]
-deny = ['playwright\s+(--\s+)?test\b']  # `npx playwright test`, `npm exec playwright test`, npm-скрипты с ним
+deny = ['playwright\s+(--\s+)?test\b', '\bcargo\s+(bench|mutants)\b']  # `npx playwright test`, `npm exec playwright test`, npm-скрипты с ним
 # serial = 'e2e/live'   # живые e2e, пока для них нет CI-workflow (реальный LLM, секреты): только с `--workers=1`
 # hint = "gh workflow run live -f spec=<файл>"   # как запустить тяжёлое в CI руками — в ответе хука
 
@@ -81,7 +120,7 @@ deny = ['playwright\s+(--\s+)?test\b']  # `npx playwright test`, `npm exec playw
 # Красный — только если ветка раздувает файл сверх лимита.
 [limits]
 # "docs/spec/ASSUMPTIONS.md" = 20000
-# diff_exclude = ["src/generated/**"]   # не считать в размере диффа ветки (diff-size: >400 ⚠, >800 красный)
+diff_exclude = ["vendor/**"]   # не считать в размере диффа ветки (diff-size: >400 ⚠, >800 красный)
 
 # Номера, которые две ветки не должны занять одновременно (ADR проверяются всегда).
 [unique_numbers]

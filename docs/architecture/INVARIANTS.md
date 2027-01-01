@@ -14,4 +14,6 @@ A rule without an automated check does not belong here. Line format:
 - **INV-7** Contracts do not depend on modules. check: depcruise:contracts-are-leaves
 - **INV-8** There are no circular dependencies. check: depcruise:no-circular
 - **INV-9** Production code does not import tests. check: depcruise:no-test-imports-in-src
-- **INV-10** Commits are in English and follow Conventional Commits. check: verify:commits
+- **INV-10** A module crate depends on another module only through crates/contracts, and contracts are leaves. check: test:crates/arch-tests/src/lib.rs
+- **INV-11** External crates come only from crates.io, with an allowed license, no yanked versions and no `*`. check: deny:deny.toml
+- **INV-12** Commits are in English and follow Conventional Commits. check: verify:commits

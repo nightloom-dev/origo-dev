@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# Code ported from Parano1d keeps its own manifests and style; our crates use it by path.
+exclude = ["vendor"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+# Internal crates are used as `contracts.workspace = true`.
+[workspace.dependencies]
+contracts = { path = "crates/contracts" }
