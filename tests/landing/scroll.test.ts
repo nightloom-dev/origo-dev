@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { startLanding } from '../../src/modules/landing';
 import { LENGTH } from '../../src/modules/landing/film';
+import { Take } from '../../src/modules/landing/take';
 import { browser, scroller } from './stage';
 
 const html = readFileSync('index.html', 'utf8');
@@ -236,6 +237,32 @@ describe('the keyboard', () => {
     wait(1500);
     expect(scene()).toBe('at-6');
     expect(document.activeElement).toBe($('.none a'));
+  });
+
+  test('Tab pressed while a new screen takes its ink jumps again instead of playing the scenes', () => {
+    start();
+    for (const s of ['.five a', '.forget a', '.one a', '.none a']) { tab($(s)); wait(250); }
+    wait(750);
+    expect(scene()).toBe('at-6');
+    expect(document.activeElement).toBe($('.none a'));
+  });
+
+  test('a jump that begins during another one does not flash: the ink only fades from where it was', () => {
+    browser();
+    const take = new Take(() => {});
+    take.go(4);
+    while (take.leap !== 'in') take.move(20, true);
+    for (let i = 0; i < 10; i++) take.move(20, true);
+    const ink = take.dye;
+    expect(ink).toBeGreaterThan(0.1);
+    expect(ink).toBeLessThan(0.9);
+    take.go(5, true);
+    take.move(20, true);
+    expect(take.leap).toBe('out');
+    expect(take.dye).toBeLessThanOrEqual(ink);
+    expect(take.dye).toBeGreaterThan(ink * 0.8);
+    while (take.moving) take.move(20, true);
+    expect([take.here, take.dye]).toEqual([5, 1]);
   });
 
   test('End and Home jump over all screens', () => {

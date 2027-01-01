@@ -37,5 +37,6 @@ src/ui, by single files: `digits`, `cut`, `motion`, `format`, `readInput`, `inks
 - No React here. Digits, number, motion and inks come from `src/ui`; only the axis returned by its bend is kept here.
 - `landing/vault.js` is a mock. A number is either computed from real data or labelled as an example.
 - The app lives at `/app/`. Only a well formed address leaves the field, as `#find-<address>`. A secret is erased at once.
+- Links to receipts, contracts, the lie lab and the packages lead to `/app/` until those screens exist. Then give each its hash.
 - The example receipt is never called proven: no check runs on this page. The date of the vote is left out until it has a source.
 - With reduced motion, and without scripts, every scene is still readable.
