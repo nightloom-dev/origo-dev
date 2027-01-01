@@ -16,14 +16,14 @@ const MAX_BYTES: usize = 128 * 1024;
 /// Transfers of tokens, trades and NFTs start with their own magic and follow other rules.
 const OTHER_KINDS: [&[u8]; 3] = [b"NPR1", b"NTR1", b"NAR1"];
 
-/// The bytes of a file that is either the receipt itself or its hex text.
-fn file_bytes(file: &[u8]) -> Result<Vec<u8>, Reason> {
-    // The marker is neither a hex digit nor a space, so a binary receipt is never taken for text.
+/// The bytes of a file that is either the document itself, at most `max` long, or its hex text.
+pub(crate) fn file_bytes(file: &[u8], max: usize) -> Result<Vec<u8>, Reason> {
+    // A binary document has a byte that is neither a hex digit nor a space, so it is never taken for text.
     if !file
         .iter()
         .all(|byte| byte.is_ascii_hexdigit() || byte.is_ascii_whitespace())
     {
-        return if file.len() > MAX_BYTES {
+        return if file.len() > max {
             Err(Reason::TooLarge)
         } else {
             Ok(file.to_vec())
@@ -33,9 +33,9 @@ fn file_bytes(file: &[u8]) -> Result<Vec<u8>, Reason> {
         .iter()
         .copied()
         .filter(|byte| !byte.is_ascii_whitespace())
-        .take(2 * MAX_BYTES + 1)
+        .take(2 * max + 1)
         .collect();
-    if digits.len() > 2 * MAX_BYTES {
+    if digits.len() > 2 * max {
         return Err(Reason::TooLarge);
     }
     hex::decode(digits).map_err(|_| Reason::Malformed)
@@ -43,7 +43,7 @@ fn file_bytes(file: &[u8]) -> Result<Vec<u8>, Reason> {
 
 /// The marker alone is one byte in 256 of any file, so the start of the transfer is looked at too.
 pub(crate) fn is_payment_receipt(file: &[u8]) -> bool {
-    file_bytes(file).is_ok_and(|bytes| {
+    file_bytes(file, MAX_BYTES).is_ok_and(|bytes| {
         let mut input = Input(&bytes);
         input.array() == Ok([MARKER])
             // The length of the transfer is not judged here: a wrong one is for the check to reject.
@@ -96,7 +96,7 @@ pub fn verify_payment_receipt(file: &[u8], block: Option<&VerifiedBlock>) -> Ver
 
 /// Everything that can be checked without the chain. Returns the facts and the transaction root they rest on.
 fn check(file: &[u8]) -> Result<(PaymentFacts, Hash32), Reason> {
-    let bytes = file_bytes(file)?;
+    let bytes = file_bytes(file, MAX_BYTES)?;
     let mut input = Input(&bytes);
     if input.array::<1>()? != [MARKER] {
         return Err(Reason::Malformed);

@@ -1,25 +1,22 @@
 //! Receipts and contract files.
 
+mod contract;
 mod receipt;
 
-use contracts::{
-    ContractFacts, ContractReceiptFacts, DocumentKind, Reason, Verdict, VerifiedBlock, VotingFacts,
-};
+use contracts::{ContractReceiptFacts, DocumentKind, Reason, Verdict, VerifiedBlock, VotingFacts};
 
+pub use contract::decode_contract;
 pub use receipt::verify_payment_receipt;
 
 /// Finds the kind of a file by its bytes.
 pub fn detect_document(bytes: &[u8]) -> DocumentKind {
     if receipt::is_payment_receipt(bytes) {
         DocumentKind::PaymentReceipt
+    } else if contract::is_contract(bytes) {
+        DocumentKind::Contract
     } else {
         DocumentKind::Unknown
     }
-}
-
-/// Parses a 699-byte contract file and recomputes its address.
-pub fn decode_contract(_bytes: &[u8]) -> Verdict<ContractFacts> {
-    Verdict::unverified(Reason::NotImplemented)
 }
 
 /// Reads the contract inside a voting recovery file.
