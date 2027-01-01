@@ -1,0 +1,3 @@
+[build]
+# Without it the .wasm names the folders of the machine that built it. A path is relative to the folder above `.cargo`.
+rustc-wrapper = "crates/wasm/remap-paths.sh"
