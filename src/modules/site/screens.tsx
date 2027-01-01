@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import type { AddressResult, DocumentResult, Engine, FailureCode, Outcome } from '../../contracts';
-import { VerdictCard, formatNoid, useNow } from '../../ui';
+import { VerdictCard, formatAmount, formatCount, formatNoid, useNow } from '../../ui';
 
 // None of these says anything about the data: nothing was checked.
 const FAILURE_TEXT: Record<FailureCode, string> = {
@@ -69,7 +69,7 @@ function Coins({ result: { coins, trust, serverTip } }: { result: AddressResult 
                 {facts.coins.map((coin) => (
                   <tr key={coin.slotIndex}>
                     <td>{coin.slotIndex}</td>
-                    <td>{formatNoid(coin.value).replace(' NOID', '')}</td>
+                    <td>{formatAmount(coin.value)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -81,7 +81,7 @@ function Coins({ result: { coins, trust, serverTip } }: { result: AddressResult 
         <p>
           {block.height >= serverTip
             ? 'At the tip the server reports.'
-            : `The server reports a newer tip: block ${serverTip.toLocaleString('en-US')}.`}
+            : `The server reports a newer tip: block ${formatCount(serverTip)}.`}
         </p>
       )}
     </VerdictCard>

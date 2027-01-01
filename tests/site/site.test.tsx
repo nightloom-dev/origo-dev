@@ -65,7 +65,7 @@ describe('address', () => {
     expect(window.location.hash).toBe(`#/address/${ADDRESS}`);
     screen.getByText('1.5 NOID');
     expect(screen.getAllByRole('row')).toHaveLength(3);
-    screen.getByText('Block 300,000, 2 minutes ago');
+    screen.getByText('Block 300 000, 2 minutes ago');
     screen.getByText('At the tip the server reports.');
     screen.getByText('The server may have left coins out.');
   });
@@ -86,7 +86,7 @@ describe('address', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW * 1000 });
     window.history.replaceState(null, '', `#/address/${ADDRESS}`);
     open(ok(result('verified', 7200, 300_005n)));
-    await screen.findByText('The server reports a newer tip: block 300,005.');
+    await screen.findByText('The server reports a newer tip: block 300 005.');
     screen.getByText(/more than an hour old/);
     expect(field().value).toBe(ADDRESS);
   });

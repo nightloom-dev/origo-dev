@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import type { DocumentResult, Engine, Outcome } from '../../contracts';
-import { isSecretFile, looksSecret, parseAddress } from './input';
+import { readInput } from '../../ui';
 import { AddressScreen, FileResult } from './screens';
 
 const ADDRESS_ROUTE = '#/address/';
@@ -31,7 +31,7 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
     const follow = () => {
       const next = window.location.hash;
       // A secret in the page address must not stay in the history of the browser.
-      if (looksSecret(routeText(next))) {
+      if (readInput(routeText(next)).kind === 'secret') {
         window.history.replaceState(null, '', '#/');
         setNotice(SECRET_NOTICE);
         setHash('#/');
@@ -52,7 +52,7 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
       const bytes = new Uint8Array(await chosen.arrayBuffer());
       if (id !== lastFile.current) return;
       setText('');
-      if (isSecretFile(bytes)) {
+      if (readInput(bytes).kind === 'secret') {
         setNotice(SECRET_NOTICE);
         setFile(null);
         window.location.hash = '#/';
@@ -88,15 +88,15 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
 
   function type(value: string) {
     // The field is emptied at once, so a secret does not stay on the screen.
-    const secret = looksSecret(value);
+    const secret = readInput(value).kind === 'secret';
     setText(secret ? '' : value);
     setNotice(secret ? SECRET_NOTICE : '');
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const address = parseAddress(text);
-    if (!address) {
+    const input = readInput(text);
+    if (input.kind !== 'address') {
       // The notice about a secret stays: the field is already empty.
       if (text.trim()) setNotice('This is not an address. An address starts with o1 and has 60 characters.');
       return;
@@ -104,7 +104,7 @@ export function Site({ engine, documents }: { engine: Engine; documents: Compone
     setNotice('');
     // A new hash mounts the screen by itself. Only the same address again needs a new attempt,
     // otherwise the address still on the screen would be checked once more.
-    const next = ADDRESS_ROUTE + address;
+    const next = ADDRESS_ROUTE + input.address;
     if (window.location.hash === next) setAttempt((count) => count + 1);
     else window.location.hash = next;
   }
@@ -164,5 +164,7 @@ function routeText(hash: string): string {
 }
 
 function routeAddress(hash: string): string | null {
-  return hash.startsWith(ADDRESS_ROUTE) ? parseAddress(hash.slice(ADDRESS_ROUTE.length)) : null;
+  if (!hash.startsWith(ADDRESS_ROUTE)) return null;
+  const input = readInput(hash.slice(ADDRESS_ROUTE.length));
+  return input.kind === 'address' ? input.address : null;
 }
