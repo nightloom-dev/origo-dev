@@ -97,12 +97,10 @@ pub(crate) fn tie<T>(
         return untied(Reason::BlockMismatch, caveats, facts);
     }
     let header = block.header();
-    if header.confirmations < CONSENSUS_FINALITY_DEPTH {
-        caveats.push(Caveat::BlockNotFinal);
-    }
-    if matches!(block.trust(), Trust::Checkpoint { .. }) {
-        caveats.push(Caveat::TrustsCheckpoint);
-    }
+    let shallow = header.confirmations < CONSENSUS_FINALITY_DEPTH;
+    let trusted = matches!(block.trust(), Trust::Checkpoint { .. });
+    caveats.extend(shallow.then_some(Caveat::BlockNotFinal));
+    caveats.extend(trusted.then_some(Caveat::TrustsCheckpoint));
     let checked = [checked, &[Check::MainChain]].concat();
     Verdict::verified(header.block, &checked, &caveats, facts)
 }
