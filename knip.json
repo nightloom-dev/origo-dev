@@ -4,7 +4,8 @@
     "src/modules/*/index.{ts,tsx}",
     "src/contracts/index.ts",
     "src/modules/engine/worker.ts",
-    "src/app/main.tsx"
+    "src/app/main.tsx",
+    "src/app/landing.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

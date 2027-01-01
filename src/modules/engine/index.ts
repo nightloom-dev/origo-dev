@@ -34,6 +34,7 @@ export function startEngine(): Engine {
     });
   return {
     ready: () => call('ready'),
+    checkTip: () => call('checkTip'), // a function cannot be sent to a worker: the stages are not reported yet
     checkAddress: (address) => call('checkAddress', address),
     checkDocument: (file) => call('checkDocument', file),
   };

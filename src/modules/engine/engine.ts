@@ -33,6 +33,7 @@ export function createEngine(loadWasm: () => Promise<ArrayBuffer>, fetch: Fetch,
 
   return {
     ready: () => run(async () => ({ wasmBytes: (await start()).wasmBytes })),
+    checkTip: async () => failed('server_down', 'no relay is connected yet'),
     async checkAddress(address) {
       const checked = await run(async () => {
         // The core knows how an address is written: with no verified block it only reads the address.

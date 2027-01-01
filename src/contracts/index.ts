@@ -110,6 +110,20 @@ export interface CoinsFacts {
   coins: Coin[];
 }
 
+/** The steps of a check of the newest block, in the order they finish. */
+export const TIP_STAGES = ['tip', 'checkpoint', 'headers', 'verified'] as const;
+export type TipStage = (typeof TIP_STAGES)[number];
+
+export interface TipResult {
+  /** The newest block the server showed. */
+  block: Verdict<BlockRef>;
+  trust: Trust | null;
+  /** The height the server calls its tip. A claim, not a fact. */
+  serverTip: bigint;
+  /** What the check took on this device: measured, never estimated. */
+  cost: { headers: number; bytes: number; milliseconds: number };
+}
+
 export type DocumentKind = 'payment_receipt' | 'contract' | 'voting_recovery' | 'contract_receipt' | 'unknown';
 
 export interface PaymentFacts {
@@ -193,6 +207,8 @@ export type DocumentResult = (
 export interface Engine {
   /** Loads the core. Screens call it once to show that this device can check. */
   ready(): Promise<Outcome<{ wasmBytes: number }>>;
+  /** Checks the newest block. `onStage` is called when a step finishes, and never for a step that did not run. */
+  checkTip(onStage?: (stage: TipStage) => void): Promise<Outcome<TipResult>>;
   checkAddress(address: string): Promise<Outcome<AddressResult>>;
   checkDocument(file: Uint8Array): Promise<Outcome<DocumentResult>>;
 }

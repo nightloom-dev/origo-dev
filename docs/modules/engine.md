@@ -3,7 +3,7 @@
 - Owner: naezo (see OWNERS)
 - Paths: `src/modules/engine/`, `tests/engine/`
 - Contracts: `contracts/relay-http.md`, `Engine` in `src/contracts`
-- Related ADRs: ADR-0005, ADR-0007
+- Related ADRs: ADR-0005, ADR-0007, ADR-0009
 
 ## Purpose
 
@@ -20,6 +20,7 @@ src/contracts, src/core.
 ## Notes for the worker
 
 - `createEngine` takes what it needs from outside (module bytes, `fetch`), so tests run without a worker.
+- The chain of the last tip is kept and reused for every address at that tip: checking headers costs about 4 ms each.
 - A failure of the server is `ok: false`, never a verdict. Addresses never go to the console.
 - A contract is readable without a server: when the server fails, `checkDocument` returns the verdict of the contract with
   `coins: null`. `trust` of a contract is the trust of its coins, or `null`.

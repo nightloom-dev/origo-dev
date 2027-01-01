@@ -3,11 +3,11 @@
 - Owner: artem (see OWNERS)
 - Paths: `src/modules/docscreens/`, `tests/docscreens/`
 - Contracts: `DocumentResult` in `src/contracts`
-- Related ADRs: ADR-0006
+- Related ADRs: ADR-0006, ADR-0009
 
 ## Purpose
 
-The Receipt and Contract screens.
+The Receipts, Contract and Developers screens, built on the sheet of `src/ui`.
 
 ## Public API
 

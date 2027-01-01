@@ -5,14 +5,14 @@
 | Раздел SPEC | Тема | Какой модуль читает | Источники |
 | --- | --- | --- | --- |
 | 1. Что сдаём | требования хакатона, два репозитория, README | лид | — |
-| 2. Объём | обязательное, «потом», «не делаем» | лид; site, docscreens, sdk | — |
+| 2. Объём | обязательное, «потом», «не делаем» | лид; site, landing, docscreens, sdk | — |
 | 3. Правила доверия | когда можно писать «проверено», что показывать рядом | все | — |
 | 4. Опора: код Parano1d | закреплённый коммит, что переносим, форматы и числа сети | chain, history, documents | `vendor/README.md` |
 | 5. Части | поток страница → воркер → WASM → relay → нода | wasm, engine, relay | — |
 | 6. Контракт между половинами | функции ядра, вердикт, `VerifiedBlock`, числа, фикстуры | chain, history, documents, wasm, sdk, relay | `docs/architecture/contracts/` |
 | 7. Проверки | порядок каждой проверки и её вердикты | chain, documents, history | — |
 | 8. Relay и нода | методы, лимиты, кэш, требования ноды | relay, engine | `docs/architecture/contracts/relay-http.md` |
-| 9. Экраны | экраны, состояния, 375 px, клавиатура | site, docscreens, ui | — |
+| 9. Экраны | перенос готового дизайна, правда важнее макета, очереди экранов, состояния | ui, site, landing, docscreens | `docs/spec/sources/design/`: `README.md`, `rules/`, `reference/` |
 | 10. Тесты подделок и сборка | набор подделок, случайные байты, сверка с оригиналом, хеш .wasm | chain, documents, wasm | — |
 | 11. Проверки первых суток | пробы 1–5 и куда писать ответы | лид; chain, history, documents | `ASSUMPTIONS.md` |
 | 12. Разделение работы на двоих | кто чем владеет | лид | `OWNERS` |
