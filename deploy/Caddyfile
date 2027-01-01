@@ -1,0 +1,21 @@
+# One address for the site and the relay: the site asks for /v1/… where it came from.
+{
+	# Errors of the proxy would be logged with the request, and so with the address in it and the IP of the visitor.
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+
+# A domain name gets a certificate and HTTPS by itself; `:80` is plain HTTP.
+{$SITE_ADDRESS::80} {
+	@relay path /v1/* /rpc
+	handle @relay {
+		# Caddy replaces the X-Forwarded-For of the client with the address it saw.
+		reverse_proxy {$RELAY_UPSTREAM:node:8787}
+	}
+	handle {
+		header /checkpoint.json Cache-Control no-cache
+		root * /srv
+		file_server
+	}
+}

@@ -12,11 +12,23 @@ fn the_node_is_built_from_the_commit_of_the_vendored_rules() {
 }
 
 #[test]
-fn only_the_relay_and_the_peer_port_are_published() {
+fn the_rpc_port_is_not_published_and_the_relay_only_to_this_machine() {
     let published: Vec<&str> = COMPOSE
         .split("\n    ports:\n")
         .skip(1)
-        .flat_map(|list| list.lines().map_while(|line| line.strip_prefix("      - ")))
+        .flat_map(|list| {
+            list.lines()
+                .filter(|line| !line.trim_start().starts_with('#'))
+                .map_while(|line| line.strip_prefix("      - "))
+        })
         .collect();
-    assert_eq!(published, [r#""9600:9600""#, r#""8787:8787""#]);
+    assert_eq!(
+        published,
+        [
+            r#""9600:9600""#,
+            r#""127.0.0.1:8787:8787""#,
+            r#""${HTTP_PORT:-80}:80""#,
+            r#""${HTTPS_PORT:-443}:443""#
+        ]
+    );
 }

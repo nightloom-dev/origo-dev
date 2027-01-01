@@ -1,0 +1,35 @@
+# The relay and the site next to a node you already run. README.md in this directory says how to start them.
+name: origo-own-node
+
+services:
+  relay:
+    build:
+      context: ..
+      dockerfile: deploy/relay.Dockerfile
+    restart: unless-stopped
+    # The node listens on the loopback address of this machine only, so the relay uses the network of the machine.
+    network_mode: host
+    environment:
+      RELAY_LISTEN: 127.0.0.1:8787
+      RELAY_NODE: ${RELAY_NODE:-http://127.0.0.1:9601}
+      RELAY_TRUST_PROXY: "1"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  site:
+    build:
+      context: ..
+      dockerfile: deploy/site.Dockerfile
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      RELAY_UPSTREAM: 127.0.0.1:8787
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - relay
+
+volumes:
+  caddy-data:
