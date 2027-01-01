@@ -1,6 +1,6 @@
 // The first screen: the visitor plays the dishonest server. They change a digit, and their device prints another one over it.
 import { calm, clamp, part, SWELL } from '../../ui/motion';
-import { FALL, GONE, OLIVE, Sheet, stems, ULTRAMARINE, type Box, type Lie } from './film';
+import { FALL, GONE, OLIVE, stems, ULTRAMARINE, type Box, type Hero, type Lie, type Sheet } from './film';
 import { Lens } from './lens';
 import type { Frames } from './time';
 
@@ -29,13 +29,24 @@ const printed = (r: Reel) => {                             // the digit that sta
   return { c: mod(f < .5 ? low : low + 1), k: r.falls ? SWELL(part(r.falls.t, 170, FALL)) : r.ink * Math.abs(1 - 2 * f) };
 };
 
-/** Starts the first screen. Every listener ends with the signal; the frames belong to the caller. */
-export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, signal: AbortSignal): void {
+/** What the first screen needs from the whole page. */
+interface Around extends Pick<Frames, 'animate'> {
+  sheet: Sheet;
+  /** What the screen shows now: 0 is the first screen, see film.ts. */
+  here: () => number;
+  /** Brings the first screen back. */
+  home: () => void;
+  /** Measures the whole page again. */
+  resize: () => void;
+}
+
+/** Prepares the first screen. Every listener ends with the signal; the sheet and the frames belong to the caller. */
+export function startLie(page: Document, { sheet, animate, here, home, resize }: Around, signal: AbortSignal) {
   const $ = <T extends HTMLElement>(s: string) => page.querySelector<T>(s)!;
   const $$ = (s: string) => [...page.querySelectorAll<HTMLElement>(s)];
-  const stage = $('.stage'), hero = $('.hero'), area = $('.number'), cells = $$('.hero [role=spinbutton]'), caret = $('.caret');
+  const hero = $('.hero'), area = $('.number'), cells = $$('.hero [role=spinbutton]'), caret = $('.caret');
   const prompt = $('.prompt'), field = $<HTMLInputElement>('#number'), share = $<HTMLAnchorElement>('.share');
-  const sheet = new Sheet($<HTMLCanvasElement>('.stage canvas')), lens = new Lens(), finger = matchMedia('(pointer: coarse)');
+  const lens = new Lens(), finger = matchMedia('(pointer: coarse)');
   const N = cells.length;
 
   const truth = $('.truth').textContent.replace(/\D/g, '');              // the example is written in the page, and nowhere else
@@ -46,18 +57,18 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
   let typed: { before: string; wait: number } | null = null;             // before: the number it replaces. wait: the timer after the last digit
 
   const claim = () => reels.map(shows).join('');
-  const here = () => scrollY <= stage.clientHeight / 2;    // keys belong to the number only while it is on the screen
 
   // ---- printing the number
 
   const live = () => lens.live(boxes);
   const tidy = (w: number, h: number): [number, number] => { const [sv, sh] = stems(w, h); return lens.bent ? [sv, sh] : [Math.round(sv), Math.round(sh)]; };
+  const falling = (now: Box[]) => reels.forEach((r, i) => { if (r.falls) sheet.topple(r.falls, now[i]!, tidy(now[i]!.w, now[i]!.h)); });
   function paint() {
     const now = live();
     sheet.clear();
     sheet.with(OLIVE);
     reels.map(printed).forEach(({ c, k }, i) => { const { x, y, w, h } = now[i]!; sheet.cell(c, x, y, w, h, tidy(w, h), k); });
-    reels.forEach((r, i) => { if (r.falls) sheet.topple(r.falls, now[i]!, tidy(now[i]!.w, now[i]!.h)); });
+    falling(now);
     if (proof > 0) {
       sheet.with(ULTRAMARINE);
       now.forEach(({ x, y, w, h }, i) => sheet.cell(truth[i]!, x, y, w, h, tidy(w, h), proof));
@@ -65,12 +76,12 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
     place(now);
   }
   function aim() {
-    lens.aim(boxes, sheet.k, !!typed);
+    lens.aim(boxes, sheet.k, !!typed || here() >= .01);
     animate(breathe);
   }
   function breathe(dt: number) {
     const moving = lens.move(dt);
-    paint();
+    if (here() === 0) paint();
     return moving;
   }
 
@@ -141,11 +152,11 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
       if (r.at === r.goal && Number.isInteger(r.at)) r.at = r.goal = mod(r.at);
       else moving = true;
     }
-    paint();
+    if (here() === 0) paint();
     speak();
     if (claim() === truth && reels.some(r => r.falls)) ask(SAYS.idle);
     if (moving) return true;
-    if (!grabs.size && !settled) settle();
+    if (!grabs.size && !settled && !here()) settle();
     return false;
   }
   function next(i: number, by = 1) {
@@ -193,7 +204,7 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
   area.addEventListener('pointerdown', e => {
     const i = cells.indexOf(e.target as HTMLElement);
     pulled = false;
-    if (i < 0 || e.button) return;
+    if (i < 0 || e.button || here()) return;
     land();
     if (finger.matches) field.blur();
     if (reels[i]!.falls) return;
@@ -234,7 +245,7 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
   area.addEventListener('pointercancel', release, { signal });
   area.addEventListener('click', e => {
     const i = cells.indexOf(e.target as HTMLElement);
-    if (i >= 0 && !pulled) next(i);
+    if (i >= 0 && !pulled && !here()) next(i);
     pulled = false;
   }, { signal });
 
@@ -277,9 +288,9 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Tab') page.documentElement.classList.add('keys');
     const on = page.activeElement as HTMLElement | null, i = on ? cells.indexOf(on) : -1;
-    if (e.key === 'Escape' && here()) tellTruth();
+    if (e.key === 'Escape' && !here()) tellTruth();
     else if (e.key === 'Enter' && on === field) field.blur();
-    else if (i >= 0) {
+    else if (i >= 0 && !here()) {
       const by = { ArrowUp: 1, ArrowDown: -1 }[e.key], go = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (by) next(i, by);
       else if (go) cells[clamp(i + go, 0, N - 1)]!.focus();
@@ -290,20 +301,17 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
         cells[Math.min(i + 1, N - 1)]!.focus();
       } else return;
       e.preventDefault();
-    } else if (/^\d$/.test(e.key) && on?.tagName !== 'INPUT' && here()) field.focus({ preventScroll: true });
+    } else if (/^\d$/.test(e.key) && on?.tagName !== 'INPUT' && !here()) field.focus({ preventScroll: true });
   }, { signal });
   addEventListener('pointerdown', () => page.documentElement.classList.remove('keys'), { signal });
   $('.undo').addEventListener('click', tellTruth, { signal });
 
   // ---- the size of the screen
 
-  function resize() {
-    if (sheet.stale) { sheet.fit(); sheet.cuts.clear(); }
+  function fit() {
     boxes = cells.map(el => sheet.box(el));
     if (typed) point(field.value.replace(/\D/g, '').length); else rest();
-    paint();
   }
-  addEventListener('resize', resize, { signal });
   // The keypad of a phone covers the lower half of the screen: the digits are cut again to fit above it.
   window.visualViewport?.addEventListener('resize', () => {
     const v = window.visualViewport!, open = page.activeElement === field && finger.matches && v.scale < 1.01;
@@ -329,13 +337,14 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
   });
   let t = -READ;
   function open(dt: number) {
+    const reading = t < 0;
     t += dt;
     if (t < 0) return true;
-    if (calm()) t = OPENING;
+    if (calm() || (reading && here())) t = OPENING;
     proof = SWELL(t / OPENING);
     ink();
-    paint();
-    if (t < OPENING) return true;
+    if (!here()) paint();
+    if (t < OPENING || (here() > 0 && here() < 1)) return true;            // no new words on a screen that is leaving
     land();
     return false;
   }
@@ -346,14 +355,27 @@ export function startLie(page: Document, { animate }: Pick<Frames, 'animate'>, s
     touched(false);
     [...lie].forEach((d, i) => set(i, +d));
     reason = SAYS.theirs;
-    greet();
+    if (landed) greet();
     animate(change);
-    scrollTo({ top: 0, behavior: 'instant' });
+    home();
   }, { signal });
 
-  resize();
-  ink();
-  stage.classList.add('on', 'at-0');
-  speak();
-  animate(open);
+  return {
+    paint, ink, fit,
+    /** What the film needs to take the number over. */
+    printed: (): Hero => ({ cells: live(), now: reels.map(printed), truth, proof, falling }),
+    /** The number is about to become a row of the table. */
+    leave() {
+      if (typed) endTyping();
+      if (page.activeElement === field) field.blur();
+      lens.on = false;
+      aim();
+    },
+    /** The number is back: what the visitor did to it comes to its end. */
+    resume() { if (!settled) animate(change); },
+    open() {
+      speak();
+      animate(open);
+    },
+  };
 }

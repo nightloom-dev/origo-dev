@@ -1,6 +1,7 @@
 // The client of the read-only relay and of the checkpoint file. Nothing here is trusted: an answer is only turned into
 // the types the core takes, and the core checks it.
 import type { Checkpoint, FailureCode, SlotProof } from '../../contracts';
+import { hash, list, object, readCheckpoint, readSlotProof, u32, u64 } from './wire';
 
 export type Fetch = (path: string) => Promise<Response>;
 
@@ -73,54 +74,10 @@ async function get<T>(fetch: Fetch, path: string, read: (response: Response) => 
   }
 }
 
-const wrong = () => new RelayFailure('server_answer', 'the answer of the server has a wrong field');
-
-function object(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) throw wrong();
-  return value as Record<string, unknown>;
-}
-
-function list<T>(value: unknown, item: (value: unknown) => T): T[] {
-  if (!Array.isArray(value)) throw wrong();
-  return value.map(item);
-}
-
-function text(value: unknown): string {
-  if (typeof value !== 'string') throw wrong();
-  return value;
-}
-
-/** A 64-bit number travels as a decimal string: a JSON number would lose digits above 2^53. */
-function u64(value: unknown): bigint {
-  const digits = text(value);
-  if (!/^(0|[1-9]\d{0,19})$/.test(digits) || BigInt(digits) >= 1n << 64n) throw wrong();
-  return BigInt(digits);
-}
-
-function u32(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 0xffffffff) throw wrong();
-  return value;
-}
-
-function hash(value: unknown): string {
-  const digits = text(value);
-  if (!/^[0-9a-f]{64}$/.test(digits)) throw wrong();
-  return digits;
-}
-
 const json = async <T>(fetch: Fetch, path: string, decode: (body: Record<string, unknown>) => T): Promise<T> =>
   get(fetch, path, async (response) => decode(object(await response.json())));
 
-export const getCheckpoint = (fetch: Fetch): Promise<Checkpoint> =>
-  json(fetch, '/checkpoint.json', (body) => ({
-    publisher: text(body.publisher),
-    publishedAt: u64(body.publishedAt),
-    entries: list(body.entries, (entry) => {
-      const { height, hash: id } = object(entry);
-      return { height: u64(height), hash: hash(id) };
-    }),
-    signature: text(body.signature),
-  }));
+export const getCheckpoint = (fetch: Fetch): Promise<Checkpoint> => json(fetch, '/checkpoint.json', readCheckpoint);
 
 export const getTip = (fetch: Fetch): Promise<Tip> =>
   json(fetch, '/v1/tip', (body) => ({ height: u64(body.height), hash: hash(body.hash), logSlots: u32(body.logSlots) }));
@@ -132,21 +89,7 @@ export const getSlotIndices = (fetch: Fetch, address: string): Promise<number[]>
   );
 
 export const getSlotProof = (fetch: Fetch, indices: number[]): Promise<SlotProof> =>
-  json(fetch, `/v1/slot-proofs?indices=${indices.join(',')}`, (body) => ({
-    height: u64(body.height),
-    blockHash: hash(body.blockHash),
-    logSlots: u32(body.logSlots),
-    slots: list(body.slots, (value) => {
-      const slot = object(value);
-      return {
-        slotIndex: u32(slot.slotIndex),
-        value: u64(slot.value),
-        creationId: u64(slot.creationId),
-        owner: hash(slot.owner),
-      };
-    }),
-    siblings: list(body.siblings, hash),
-  }));
+  json(fetch, `/v1/slot-proofs?indices=${indices.join(',')}`, readSlotProof);
 
 /** Raw headers of the blocks `from`..`to`, both included. */
 export async function getHeaders(fetch: Fetch, from: bigint, to: bigint): Promise<Uint8Array> {

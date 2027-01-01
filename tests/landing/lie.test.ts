@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { startLanding } from '../../src/modules/landing';
 import { Slow } from '../../src/modules/landing/time';
-import { browser } from './stage';
+import { browser, scroller } from './stage';
 
 const html = readFileSync('index.html', 'utf8');
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
@@ -214,14 +214,18 @@ describe('the keyboard', () => {
 
   test('Escape tells the truth, but not from further down the page', () => {
     start();
+    const page = scroller();
     wait(3000);
-    vi.stubGlobal('scrollY', 400);
+    page.to(500);
+    wait(5000);
+    expect($('.stage').classList.contains('at-1')).toBe(true);
     key('Escape');
     key('1');
     wait(2000);
     expect(said()).toBe('700 215');
     expect(document.activeElement).not.toBe(field());
-    vi.stubGlobal('scrollY', 0);
+    page.to(0);
+    wait(5000);
     key('Escape');
     wait(2000);
     expect(said()).toBe('500 215');
@@ -235,7 +239,8 @@ describe('stop', () => {
     const signals = [...added.mock.calls, ...own.mock.calls].map(([type, , options]) => ({ type, signal: (options as AddEventListenerOptions | undefined)?.signal }))
       .filter(({ type }) => type !== 'abort');
     expect(new Set(signals.map(({ type }) => type))).toEqual(new Set(['click', 'pointermove', 'pointerleave', 'pointerdown', 'mousedown',
-      'pointerup', 'pointercancel', 'input', 'blur', 'keydown', 'resize', 'hashchange', 'focus', 'submit', 'offline', 'online']));
+      'pointerup', 'pointercancel', 'input', 'blur', 'keydown', 'resize', 'hashchange', 'focus', 'submit', 'offline', 'online',
+      'scroll', 'wheel', 'touchstart', 'touchmove', 'touchend', 'touchcancel', 'focusin']));
     stop();
     for (const { type, signal } of signals) expect(signal?.aborted, type).toBe(true);
   });

@@ -258,6 +258,41 @@ describe('Track', () => {
     expect(focused()).toBe(screen.getByRole('button', { name: 'Elsewhere' }));
   });
 
+  test('what replaces its content in an open track counts as another opening', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ bottom: 2000 } as DOMRect);
+    const moves = () => {
+      act(() => vi.advanceTimersByTime(250));
+      return vi.mocked(Element.prototype.scrollIntoView).mock.calls.length;
+    };
+    const page = (what?: string) => (
+      <>
+        <Action label="Rename" />
+        <Action label="Make a card" />
+        <Track open={what !== undefined} what={what}>
+          <Action key={what} label={`Done with ${what}`} />
+        </Track>
+      </>
+    );
+    const go = (name: string) => screen.getByRole('button', { name }).focus();
+    const { rerender } = render(page());
+    go('Rename');
+    rerender(page('the name'));
+    expect(moves()).toBe(1);
+    rerender(page('the name'));
+    expect(moves()).toBe(1);
+
+    go('Make a card');
+    rerender(page('the card'));
+    expect(moves()).toBe(2);
+    // The next card is asked for from inside, and what had the focus goes away with the first one.
+    go('Done with the card');
+    rerender(page('the next card'));
+    expect(moves()).toBe(3);
+    rerender(page());
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Make a card' }));
+  });
+
   test.each([
     ['moves the page smoothly when it has no room', 2000, false, [{ block: 'nearest', behavior: 'smooth' }]],
     ['moves it at once when less motion is asked for', 2000, true, [{ block: 'nearest', behavior: 'auto' }]],

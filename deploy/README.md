@@ -73,6 +73,8 @@ If the RPC of your node has another address, add it before you start, for exampl
 `echo 'RELAY_NODE=http://127.0.0.1:1234' >> .env`. The relay listens on `127.0.0.1:8787` of the machine. For the
 relay alone, behind a web server of your own, add `relay` to the command; that server has to pass `/v1/` and `/rpc` under
 the address of the site and to set `X-Forwarded-For` to the address of the visitor.
+Add `relay` to every later `up` command too, the update included: without it `site` starts as well and, with ports 80 and
+443 taken by your web server, restarts again and again.
 
 Both containers use the network of the machine, so `HTTP_PORT` does not apply here. Every command below takes
 `-f own-node.yml` for this setup, and those about `node` do not apply.

@@ -2,7 +2,7 @@
 import { Fragment, useLayoutEffect, useRef } from 'react';
 
 /** Whose words these are. `later` keeps the place of a text that is not there yet. */
-type Ink = 'server' | 'device' | 'proven' | 'grey' | 'later';
+export type Ink = 'server' | 'device' | 'proven' | 'grey' | 'later';
 
 type WordsProps = {
   /** At most two lines. `\n` stands where the voice makes a pause. */
@@ -10,7 +10,8 @@ type WordsProps = {
   saidInk: Ink;
   found: string;
   foundInk: Ink;
-  note?: string;
+  /** null: the note has its place elsewhere. */
+  note?: string | null;
   noteInk?: Ink;
 };
 
@@ -19,13 +20,13 @@ export function Words({ said, saidInk, found, foundInk, note = '', noteInk }: Wo
     <div className="words">
       <Say className="statement said" text={said} ink={saidInk} />
       <Say className="statement found" text={found} ink={foundInk} />
-      <Say className="note" text={note} ink={noteInk} />
+      {note !== null && <Say className="note" text={note} ink={noteInk} />}
     </div>
   );
 }
 
 /** A sentence changes at once and then takes its ink. `className` stays the same: the classes of the movement are added to it here. */
-function Say({ className, text, ink }: { className: string; text: string; ink?: Ink }) {
+export function Say({ className, text, ink }: { className: string; text: string; ink?: Ink }) {
   const place = useRef<HTMLParagraphElement>(null);
   const shown = useRef<string>(undefined);
 
@@ -68,7 +69,7 @@ function Say({ className, text, ink }: { className: string; text: string; ink?: 
 }
 
 /** A sentence is broken where its writer broke it, as long as every line has room. If not, a phone breaks it itself. */
-function wrap(el: HTMLElement) {
+export function wrap(el: HTMLElement) {
   el.classList.remove('long');
   const lines = el.querySelectorAll('br').length + 1;
   el.classList.toggle('long', el.offsetHeight > (lines + 0.5) * parseFloat(getComputedStyle(el).lineHeight));

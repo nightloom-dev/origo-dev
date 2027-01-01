@@ -21,7 +21,7 @@ function headerRange(checkpoint: Checkpoint, height: bigint, tip: bigint): { fro
 }
 
 /** `verify` checks the receipt by itself when it gets no block. */
-async function checkReceipt<T extends { claimedHeight: bigint }>(
+export async function checkReceipt<T extends { claimedHeight: bigint }>(
   fetch: Fetch,
   core: () => Promise<Core>,
   verify: (core: Core, at?: BlockAt) => Verdict<T>,
