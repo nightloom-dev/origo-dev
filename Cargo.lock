@@ -136,6 +136,7 @@ dependencies = [
  "noid_chain",
  "noid_poseidon2b",
  "noid_tx",
+ "serde_json",
 ]
 
 [[package]]

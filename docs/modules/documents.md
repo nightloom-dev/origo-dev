@@ -26,3 +26,8 @@ contracts; vendored `noid_tx`, `noid_chain`, `noid_poseidon2b`.
   are in `opening_hex`. A raw 699-byte file and its hex text are accepted too.
 - A payment receipt leaves the wallet as hex text; the same bytes as a binary file are accepted too.
 - Token, trade and NFT receipts are out of scope: `unverified` with `not_supported_here`, never `rejected`.
+- `decode_contract` returns `rules` in this order. `claim_authority`, `claim_recipient`, `deadline`, `recovery_authority`,
+  `recovery_recipient`, one argument each. The allowed modes, no arguments: `claim_continue`, `claim_close`,
+  `recovery_continue`, `recovery_close`, `any_payout_recipient`. `max_fee`, `min_retained`, `max_payout`, `state0`, `state1`, one
+  number each. Then one rule per instruction that is not all zeros: `op` is the opcode, `args` are step (from 0), destination,
+  left, right, condition (`not_` in front when inverted) and immediate, named as in `noid_tx`.
