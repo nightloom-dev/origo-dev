@@ -1,0 +1,11 @@
+<!-- @dsCard group="Дашборд целиком" width=1440 height=944 subtitle="Первый экран с самого начала" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Check</title></head>
+<body>
+<script>
+const play = () => Origo.Check(Origo.act('Play it again', () => Origo.afresh().then(play)));
+Origo.seen().then(play);
+</script>
+</body>
+</html>

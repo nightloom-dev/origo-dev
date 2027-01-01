@@ -1,0 +1,23 @@
+<!-- @dsCard group="То, что уходит из приложения" width=1200 height=675 subtitle="Нажатие сводит пластины ещё раз" -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>ShareCard</title>
+<style>.card { width: 1200px; height: 675px }</style></head>
+<body>
+<script>
+const card = {
+  number: '486 325',
+  title: 'Parano1d is verified\nfrom block 0 to block',    // on black: what is proven
+  left: 'The server sent\n412 KB of proof',                 // on olive: what came from the server
+  right: 'My iPhone\nchecked it in 1.9 s',                  // on ultramarine: what the device did
+  foot: '0 trusted servers',
+};
+async function show() {
+  const before = document.querySelector('canvas'), after = await Origo.ShareCard(document.body, card);
+  before?.remove();
+  after.addEventListener('click', show);
+}
+Origo.seen().then(show);
+</script>
+</body>
+</html>

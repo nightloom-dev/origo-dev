@@ -1,0 +1,18 @@
+<!-- @dsCard group="Число" width=760 height=124 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>SmallNumber</title>
+<style>
+body { padding: 28px var(--m); display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 24px }
+p { grid-row: 2 }
+</style></head>
+<body>
+<p>The server’s word</p><p>Proven</p><p>It stands above</p><p>Only yours</p>
+<script>
+Origo.SmallNumber(document.body, { number: '812 000' });
+Origo.SmallNumber(document.body, { number: '812 000', ink: 'proven' });
+Origo.SmallNumber(document.body, { number: '812 000', ink: 'proven', up: true });
+Origo.SmallNumber(document.body, { number: '812 000', ink: 'device' });
+</script>
+</body>
+</html>

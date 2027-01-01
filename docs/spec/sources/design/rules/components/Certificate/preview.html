@@ -1,0 +1,22 @@
+<!-- @dsCard group="То, что уходит из приложения" width=595 height=842 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Certificate</title></head>
+<body>
+<script>
+const { Certificate, addressOf, hashOf } = Origo, slots = n => Array(n);
+
+Certificate(document.body, {
+  total: 1284500, block: 486325, date: '15 January 2027', root: hashOf('root 486325'), header: hashOf('header 486325'),
+  places: [
+    { note: 'Savings', address: addressOf('savings'), holds: 812000, slots: slots(6) },
+    { note: 'Mining', address: addressOf('mining'), holds: 214300, slots: slots(11) },
+    { note: 'Voting', address: addressOf('voting'), holds: 50000, slots: slots(1) },
+    { note: 'Everyday', address: addressOf('everyday'), holds: 10200, slots: slots(5) },
+    { note: 'Voting lock', address: addressOf('contract voting'), holds: 138000, contract: true, opens: 508000 },
+    { note: 'Rent for a year', address: addressOf('contract rent'), holds: 60000, contract: true, opens: 1215600 },
+  ],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!-- @dsCard group="Логотип и ролики" width=760 height=176 -->
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><title>Wordmark</title>
+<style>
+body { display: grid; grid-template-columns: repeat(3, 1fr); height: 176px }
+div { padding: 48px var(--m) 0 }
+div > svg { margin-bottom: 30px }
+.ink { background: var(--ultramarine); color: var(--paper) }
+</style></head>
+<body>
+<div id="live"></div>
+<div id="done"></div>
+<div id="ink" class="ink"></div>
+<script>
+const { Wordmark, act, h } = Origo, at = id => document.querySelector(id);
+
+const word = Wordmark('#live');
+let done = false;
+const button = act('Check it', () => { done = !done; done ? word.join() : word.part(); button.textContent = done ? 'Start again' : 'Check it'; });
+at('#live').append(h('p', button));
+Wordmark('#done', { proven: true });
+at('#done').append(h('p', 'Proven'));
+Wordmark('#ink', { white: true });
+at('#ink').append(h('p', 'On ink'));
+</script>
+</body>
+</html>
