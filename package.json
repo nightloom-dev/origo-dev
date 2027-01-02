@@ -7,6 +7,7 @@
     "wasm:debug": "cargo build --target wasm32-unknown-unknown -p wasm",
     "dev": "vite",
     "site": "npm run wasm && vite build",
+    "site:recorded": "npm run site -- --mode recorded",
     "start": "npm run site && vite preview --strictPort --port ${PORT:-4173}",
     "build": "tsc --noEmit",
     "lint": "eslint .",

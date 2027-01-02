@@ -2,6 +2,11 @@
 import { createEngine } from './engine';
 import type { TipStage } from '../../contracts';
 import type { Call, Reply } from './index';
+import { RECORDED, recordedFetch } from './recorded';
+import type { Fetch } from './relay';
+
+// The relay answers under the address of the site.
+const site: Fetch = (path) => fetch(path);
 
 const engine = createEngine(
   async () => {
@@ -9,8 +14,7 @@ const engine = createEngine(
     if (!response.ok) throw new Error(`the core did not load: HTTP ${response.status}`);
     return response.arrayBuffer();
   },
-  // The relay answers under the address of the site.
-  (path) => fetch(path),
+  RECORDED ? recordedFetch(site) : site,
 );
 
 self.onmessage = async ({ data }: MessageEvent<Call>) => {
