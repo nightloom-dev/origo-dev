@@ -9,7 +9,7 @@ export type Fetch = (path: string) => Promise<Response>;
 export class RelayFailure extends Error {
   constructor(
     /** `not_recorded`: the site is built on recorded answers of a node, and this is not among them. */
-    readonly code: FailureCode | 'not_recorded',
+    readonly code: FailureCode,
     detail: string,
   ) {
     super(detail);

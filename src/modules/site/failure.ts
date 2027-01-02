@@ -1,7 +1,7 @@
 import type { FailureCode } from '../../contracts';
 
 // None of these says anything about the data: nothing was checked.
-export const FAILURE_TEXT: Record<FailureCode | 'not_recorded', string> = {
+export const FAILURE_TEXT: Record<FailureCode, string> = {
   server_down: 'The server cannot be reached.',
   server_busy: 'The server is busy.',
   server_answer: 'The server sent an answer that cannot be read.',
