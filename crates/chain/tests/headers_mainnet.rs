@@ -3,15 +3,14 @@
 //!
 //! Damaged copies get their expected answer from the node's own `validate_header_timeless`, applied to the same bytes.
 
-mod signing;
+mod common;
 
 use chain::{CONTEXT_HEADERS, HEADER_BYTES, verify_header_chain};
+use common::{signed, trusted_keys, window_counts};
 use contracts::Status;
-use noid_chain::consensus::finalized_expansion_window;
 use noid_chain::consensus::header::{asert_anchor_height, validate_header_timeless};
 use noid_chain::consensus::params::MEDIAN_TIME_BLOCKS;
 use noid_chain::{BlockHeader, block_id};
-use signing::{signed, trusted_keys};
 
 const RECORDED: &[u8] = include_bytes!("../../relay/fixtures/headers.bin");
 const CHAIN_INFO: &str = include_str!("../../relay/fixtures/chain-info.json");
@@ -66,9 +65,7 @@ fn source(bytes: &[u8]) -> bool {
         let at = |height: u64| &headers[(height - first) as usize];
         let times: Vec<u64> =
             headers[index.saturating_sub(MEDIAN_TIME_BLOCKS)..index].iter().map(|h| h.timestamp).collect();
-        let counts: Vec<u64> = finalized_expansion_window(parent.height)
-            .map(|(start, end)| (start..=end).map(|height| at(height).active_slot_count).collect())
-            .unwrap_or_default();
+        let counts = window_counts(parent.height, at);
         let epoch = at(asert_anchor_height(parent.height));
         validate_header_timeless(
             &headers[index],

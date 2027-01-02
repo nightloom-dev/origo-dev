@@ -1,22 +1,22 @@
 //! The header chain against a signed checkpoint. The data is synthetic: the headers are made here and mined by the
 //! node's own `search_pow` at its easiest target. The test key is not trusted by any build.
 
-mod signing;
+mod common;
 
 use std::sync::OnceLock;
 
 use chain::{CONTEXT_HEADERS, HEADER_BYTES, verify_header_chain};
+use common::{signed, trusted_keys, window_counts};
 use contracts::{Caveat, Check, Checkpoint, Reason, Status, Trust};
 use noid_chain::consensus::difficulty::next_target;
+use noid_chain::consensus::expected_child_log_slots;
 use noid_chain::consensus::header::asert_anchor_height;
 use noid_chain::consensus::params::{
     GENESIS_TARGET, MAINNET_V2_1_ACTIVATION_HEIGHT, MAINNET_V2_ACTIVATION_HEIGHT, block_time_at_height,
 };
 use noid_chain::consensus::pow::search_pow;
-use noid_chain::consensus::{expected_child_log_slots, finalized_expansion_window};
 use noid_chain::{BlockHeader, block_id};
 use noid_poseidon2b::primitives::Address;
-use signing::{signed, trusted_keys};
 
 /// Position of the checkpoint block: exactly as much context as the rules need.
 const ANCHOR: usize = CONTEXT_HEADERS as usize - 1;
@@ -78,9 +78,7 @@ fn child_at(chain: &[BlockHeader], timestamp: u64) -> BlockHeader {
         parent.timestamp,
         next.timestamp,
     );
-    let counts: Vec<u64> = finalized_expansion_window(parent.height)
-        .map(|(start, end)| (start..=end).map(|height| at(height).active_slot_count).collect())
-        .unwrap_or_default();
+    let counts = window_counts(parent.height, at);
     next.log_slots = expected_child_log_slots(parent.height, parent.log_slots, &counts);
     next
 }
