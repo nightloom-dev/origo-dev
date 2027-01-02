@@ -237,8 +237,8 @@ function useFit(sheet: RefObject<HTMLElement | null>, number: RefObject<NumberHa
       const W = el.clientWidth, room = W - 2 * px('--m'), least = px('--least'), stuck = px('--stuck');
       let H = Math.min(tall * innerHeight, room / 7.74 / .36, 460), air = px('--air');
       if (poster) {
-        const header = document.querySelector('header')?.offsetHeight ?? 0;
-        const free = innerHeight - header - words.offsetHeight - 30 - px('--below');
+        const heightOf = (part: string) => document.querySelector<HTMLElement>(part)?.offsetHeight ?? 0;
+        const free = innerHeight - heightOf('header') - heightOf('main .recorded') - words.offsetHeight - 30 - px('--below');
         const most = Math.min(free - 16, room / 6.49 / (W < 1080 ? .36 : .484));
         [H, air] = [mix(H, most, poster), mix(air, free - most, poster)];
       }

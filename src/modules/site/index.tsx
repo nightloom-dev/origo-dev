@@ -5,15 +5,16 @@ import { Header, Passage, base64, createStore, type ScreenProps, type SearchHand
 import { AddressScreen } from './address';
 import { createChain, type Live } from './chain';
 import { CheckScreen } from './check';
-import { FAILURE_TEXT } from './failure';
+import { failureOf } from './failure';
 import { LabScreen } from './lab';
 import { PortfolioScreen } from './portfolio';
 import { ProofScreen, type Opened } from './proof';
+import { Notice, useRecorded, type Recorded, type Recording } from './recording';
 import { nameOf, placeOf, sideOf, titleOf, type Place, type Word } from './route';
 import { Plain } from './screens';
 import { isVault } from './vaultfile';
 
-const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live; again: boolean }>>> = {
+const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live; again: boolean; recorded: Recorded | null }>>> = {
   check: CheckScreen,
   address: AddressScreen,
   lab: LabScreen,
@@ -40,10 +41,13 @@ interface SiteProps {
   }>;
   /** Everything else a file can be: a contract, the recovery details of a vote, the receipt of a contract. */
   documents: ComponentType<{ result: DocumentResult }>;
+  /** What the site is recorded from, or `null` when a server answers it. */
+  recording?: Promise<Recording> | null;
 }
 
-export function Site({ engine, receipts: Receipts, documents: Document }: SiteProps) {
-  const [chain] = useState(() => createChain(engine));
+export function Site({ engine, receipts: Receipts, documents: Document, recording = null }: SiteProps) {
+  const recorded = useRecorded(recording);
+  const [chain] = useState(() => createChain(engine, recording !== null));
   const [store] = useState(createStore);
   const live = useSyncExternalStore(chain.subscribe, chain.live);
   const { said, tip, online } = live;
@@ -174,7 +178,7 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     const outcome = await check;
     if (asked !== turn.current) return undefined;
     setReading(false);
-    if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
+    if (!outcome.ok) return `${failureOf(outcome.code, recording !== null)} Nothing was checked.`;
     const { status, reason } = outcome.value.verdict;
     if (status === 'unverified' && reason === 'not_supported_here') return 'This is not a receipt or a contract, a frozen proof or a vault file. Nothing was sent anywhere.';
     show({ file, outcome });
@@ -192,7 +196,7 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     const outcome = await engine.checkDocument(bytes);
     if (asked !== turn.current) return undefined;
     setReading(false);
-    if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} Nothing was checked.`;
+    if (!outcome.ok) return `${failureOf(outcome.code, recording !== null)} Nothing was checked.`;
     const { value } = outcome;
     if (value.kind === 'unknown') return openFrozen(bytes, asked);
     if (value.kind === 'payment_receipt') {
@@ -211,6 +215,7 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     <>
       <Header at={at} said={said} proven={tip?.block.block?.height ?? null} offline={!online} open={openFile} search={search} />
       <main>
+        {recorded && <Notice {...recorded} />}
         {reading && (
           <p role="status" style={{ padding: '0 var(--m)' }}>
             Checking…
@@ -222,9 +227,9 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
           ) : at === 'proof' ? (
             <ProofScreen opened={frozen} />
           ) : at === 'portfolio' ? (
-            <PortfolioScreen key={visit} {...given} vault={vault} />
+            <PortfolioScreen key={visit} {...given} vault={vault} recorded={recorded} />
           ) : Screen ? (
-            <Screen key={visit} {...given} live={live} again={again} />
+            <Screen key={visit} {...given} live={live} again={again} recorded={recorded} />
           ) : (
             <Plain>
               <h1 className="statement">{nameOf(at)}</h1>

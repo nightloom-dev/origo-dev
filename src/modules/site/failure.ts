@@ -11,5 +11,15 @@ export const FAILURE_TEXT: Record<FailureCode, string> = {
   core_failed: 'The check could not run on this device.',
 };
 
+/** Nobody has looked at this address, so nothing is known about it. Asking again does not change that. */
+export const isNotRecorded = (code: FailureCode | 'not_recorded') => code === 'not_recorded';
+
+/** Recorded data has no server behind it that could be down or busy: only its files can be missing or damaged. */
+export const failureOf = (code: FailureCode | 'not_recorded', recorded: boolean) =>
+  recorded && code.startsWith('server_') ? 'The recorded data cannot be read.' : FAILURE_TEXT[code];
+
+/** The head over what was sent, in the proof. */
+export const IN_RECORDING = 'In the recording';
+
 /** What a screen says when the storage takes nothing more. */
 export const FULL = 'This browser has no room left. Nothing was changed.';

@@ -3,7 +3,7 @@
 import type { TipResult } from '../contracts';
 import { cut, stems } from './cut';
 import { digit } from './digits';
-import { formatCount, formatSize, formatTook } from './format';
+import { formatCount, formatDate, formatSize, formatTook } from './format';
 import { G, I, LAST, O, R } from './letters';
 
 export const W = 1200;
@@ -19,7 +19,7 @@ export interface CardWords {
   number: string;
   /** What is proven. It stands on black, right above the number. */
   title: string;
-  /** What the server did, and what this device did. */
+  /** What the server did or the recording holds, and what this device did. */
   left: string;
   right: string;
   foot: string;
@@ -37,20 +37,24 @@ function device(): string {
   return /Windows/.test(ua) ? 'PC' : 'computer';
 }
 
-/** The words about the newest block: only what was measured here. `null` unless the block is verified and it is known from where. */
-export function cardOf({ block: { status, block }, trust, cost }: TipResult): CardWords | null {
+/**
+ * The words about the newest block: only what was measured here. `null` unless the block is verified and it is known from where.
+ * The picture goes around without the page, so in recorded data it says by itself that it is a recording, and of which day.
+ */
+export function cardOf({ block: { status, block }, trust, cost }: TipResult, recorded = false): CardWords | null {
   if (status !== 'verified' || !block || !trust) return null;
   const number = formatCount(block.height), mine = `My ${device()}`, took = formatTook(cost.milliseconds);
   const whole = trust.kind === 'history_step';
   const start = whole ? 'block 0' : `block ${formatCount(trust.height)}`;
   const rest = whole ? '0 trusted servers' : `Checkpoint ${formatCount(trust.height)},\nsigned by ${trust.publisher}`;
+  const day = formatDate(block.time), size = formatSize(cost.bytes);
   return {
     number,
     title: `Parano1d is verified\nfrom ${start} to block`,
-    left: `The server sent\n${formatSize(cost.bytes)} of proof`,
+    left: recorded ? `The recording holds\n${size} of proof\nfrom ${day}` : `The server sent\n${size} of proof`,
     right: `${mine}\nchecked it in ${took}`,
     foot: rest,
-    post: `${mine} checked Parano1d from ${start} to block ${number} in ${took}. ${rest.replace('\n', ' ')}. $NOID #beyondquantum`,
+    post: `${mine} checked ${recorded ? 'a recording of ' : ''}Parano1d from ${start} to block ${number}${recorded ? `, ${day},` : ''} in ${took}. ${rest.replace('\n', ' ')}. $NOID #beyondquantum`,
   };
 }
 

@@ -63,6 +63,14 @@ describe('the words', () => {
     expect(all(card)).not.toMatch(/from block 0|trusted servers/);
   });
 
+  test('of recorded data they name the recording and its day, in the picture and in the post', () => {
+    const card = cardOf(tip(CHECKPOINT), true)!;
+    expect(card.left.replaceAll('\u00a0', ' ')).toBe('The recording holds\n412 KB of proof\nfrom 1 January 2027');
+    expect(card.post.replaceAll('\u00a0', ' ')).toContain('checked a recording of Parano1d from block 486 000 to block 486 325, 1 January 2027, in');
+    expect(all(card)).not.toMatch(/the server/i);
+    expect(all(words(CHECKPOINT))).not.toMatch(/recording/);
+  });
+
   test('of the whole history they say from block 0, in the picture and in the post', () => {
     const card = words(HISTORY);
     expect(card.title).toBe('Parano1d is verified\nfrom block 0 to block');

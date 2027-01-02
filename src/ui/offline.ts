@@ -6,7 +6,7 @@ import type { FrozenResult } from '../contracts';
 import { base64 } from './base64';
 import { formatCount, formatDate, formatMany, formatNoid, formatTime } from './format';
 import { home, plate, provenOf, trustWords, wholeNoid } from './frozen';
-import { CAVEAT_TEXT } from './text';
+import { CAVEAT_TEXT, sourced } from './text';
 
 const FONT = '/fonts/archivo-latin-wght-normal.woff2';
 
@@ -24,8 +24,11 @@ const fact = (name: string, ...lines: string[]) => `<div><dt>${safe(name)}</dt>$
 const number = (text: string, kind: string, w: number, h: number) =>
   `<svg class="${kind}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${text}"><path d="${plate(text, w, h)}"/></svg>`;
 
-/** `null` when the result is not verified. `file` is the frozen proof this very result came from: the page carries it along. */
-export async function savedPage(result: FrozenResult, file?: Uint8Array): Promise<string | null> {
+/**
+ * `null` when the result is not verified. `file` is the frozen proof this very result came from: the page carries it along.
+ * `recorded`: no server sent the data.
+ */
+export async function savedPage(result: FrozenResult, file?: Uint8Array, recorded = false): Promise<string | null> {
   const proven = provenOf(result);
   if (!proven) return null;
   const font = await prepare();
@@ -54,7 +57,7 @@ ${[fact('Sum', noid(total)), fact('Block', formatCount(block.height), block.hash
 ${places.map(({ name, address, total, coins }) => fact(name || 'No name', noid(total), formatMany(coins, 'slot'), address)).join('\n')}
   </dl>
   <h2>What this does not prove</h2>
-  <ul>${notChecked.map((c) => `<li>${CAVEAT_TEXT[c]}</li>`).join('')}</ul>
+  <ul>${notChecked.map((c) => `<li>${sourced(CAVEAT_TEXT[c], recorded)}</li>`).join('')}</ul>
   <p class="foot">This page asks nobody, and it works from a disk. It does not check itself: to check the number again, drop the frozen proof on ${safe(home())}.${file ? ` <a download="origo-block-${block.height}.json" href="data:application/json;base64,${base64(file)}">Save the frozen proof</a>` : ''}</p>
 </main>
 </body>

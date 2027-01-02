@@ -20,6 +20,12 @@ test('names the day, the block, the root, the sums and who signed the checkpoint
   expect(text.join(' ')).not.toMatch(/block 0|No server/);
 });
 
+test('of recorded data it names the recording, not a server', () => {
+  const text = lines(certificate(snapshot(), true)).join(' ');
+  expect(text).toContain('The recording may have left coins out.');
+  expect(text).not.toMatch(/the server/i);
+});
+
 test('is not made of anything short of verified', () => {
   for (const status of ['well_formed', 'unverified', 'rejected'] as const) {
     expect(certificate(snapshot(undefined, status))).toBeNull();

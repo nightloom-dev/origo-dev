@@ -3,7 +3,7 @@ import type { FrozenResult } from '../contracts';
 import { formatAmount, formatCount, formatDate, formatMany, formatNoid, formatTime, shorten } from './format';
 import { home, plate, provenOf, trustWords, wholeNoid } from './frozen';
 import { code } from './qr';
-import { CAVEAT_TEXT } from './text';
+import { CAVEAT_TEXT, sourced } from './text';
 
 const W = 595, H = 842, M = 40, MOST = 17, f = (v: number) => v.toFixed(2);
 
@@ -35,8 +35,8 @@ const sign = (c: string) => SIGNS[c] ?? (/[ -~]/.test(c) ? c : /[¡-ÿ]/.test(c)
 const plain = (text: string) => [...text].map((c) => sign(c) ?? '?').join('');
 const printable = (text: string) => [...text].every((c) => sign(c) !== null);
 
-/** The PDF as text of one byte per letter. `null` when the result is not verified: then there is nothing to certify. */
-export function certificate(result: FrozenResult): string | null {
+/** The PDF as text of one byte per letter. `null` when the result is not verified: then there is nothing to certify. `recorded`: no server sent the data. */
+export function certificate(result: FrozenResult, recorded = false): string | null {
   const proven = provenOf(result);
   if (!proven) return null;
   const { block, stateRoot, total, trust, notChecked, places } = proven, sum = wholeNoid(total);
@@ -72,7 +72,7 @@ export function certificate(result: FrozenResult): string | null {
   text('Keep the frozen proof next to this page. Drop it on the page below, and', M + 112, 724, 10, false, true);
   text('any device checks the number again, also when no node remembers the block.', M + 112, 738, 10, false, true);
   text(link, M + 112, 762, 9);
-  for (let i = 0; i < notChecked.length; i += 2) text(notChecked.slice(i, i + 2).map((c) => CAVEAT_TEXT[c]).join(' '), M, 788 + 5.5 * i, 8, false, true);
+  for (let i = 0; i < notChecked.length; i += 2) text(notChecked.slice(i, i + 2).map((c) => sourced(CAVEAT_TEXT[c], recorded)).join(' '), M, 788 + 5.5 * i, 8, false, true);
 
   const parts = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Contents 4 0 R /Resources << /Font << /R 5 0 R /B 6 0 R >> >> >>`, `<< /Length ${page.length} >>\nstream\n${page}endstream`,

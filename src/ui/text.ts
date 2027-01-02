@@ -62,6 +62,9 @@ export const CAVEAT_TEXT: Record<Caveat, string> = {
   recursive_proof_not_checked: 'The recursive proof inside the file was not checked.',
 };
 
+/** These texts name a server as the source. In recorded data the source is the recording. */
+export const sourced = (text: string, recorded: boolean) => (recorded ? text.replace(/\bThe server\b/g, 'The recording') : text);
+
 export const OLD_BLOCK_SECONDS = 3600n;
 export const OLD_BLOCK_TEXT = 'This block is more than an hour old. Anything that happened after it is not shown here.';
 

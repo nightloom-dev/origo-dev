@@ -34,7 +34,7 @@ export function crossPage({ poster, covered }: Steps): Plate {
   let gone = false;
 
   const print = () => {
-    const parts = [document.querySelector('header'), document.querySelector('main .sheet')];
+    const parts = [document.querySelector('header'), document.querySelector('main .recorded'), document.querySelector('main .sheet')];
     plate.replaceChildren(...parts.flatMap((part) => (part ? [part.cloneNode(true)] : [])));
     // It is only a picture: whoever looks for a control by its name finds the real one.
     plate.querySelectorAll('[aria-label]').forEach((part) => part.removeAttribute('aria-label'));

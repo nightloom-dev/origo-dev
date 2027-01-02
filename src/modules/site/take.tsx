@@ -2,9 +2,9 @@
 // once in a file that only the password opens.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Frozen, FrozenResult, Outcome } from '../../contracts';
-import { Action, Field, Track, certificate, formatMany, prepare, savedPage, type ScreenProps, type SheetGroup, type SheetRow } from '../../ui';
+import { Action, Field, Track, certificate, formatMany, prepare, savedPage, sourced, type ScreenProps, type SheetGroup, type SheetRow } from '../../ui';
 import { REASON_TEXT } from '../../ui/text';
-import { FAILURE_TEXT, FULL } from './failure';
+import { FULL, failureOf } from './failure';
 import { save, table } from './save';
 import { isVault, lockUp, unlock } from './vaultfile';
 
@@ -27,23 +27,24 @@ const counted = (counts: readonly [addresses: number, contracts: number, receipt
     .join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 /** Why there is nothing to save, or `null` when all of it is proven. */
-function whyNot(outcome: Outcome<Frozen>): string | null {
-  if (!outcome.ok) return `${FAILURE_TEXT[outcome.code]} ${NOTHING}`;
+function whyNot(outcome: Outcome<Frozen>, recorded: boolean): string | null {
+  if (!outcome.ok) return `${failureOf(outcome.code, recorded)} ${NOTHING}`;
   const { file, result: { verdict: { status, reason } } } = outcome.value;
   if (status === 'verified' && file) return null;
-  if (status === 'rejected') return `The server sent a false proof. ${reason ? REASON_TEXT[reason] : ''} ${NOTHING}`;
-  if (reason === 'no_coins_named') return `The server named no coins here, so there is nothing to prove. ${NOTHING}`;
+  if (status === 'rejected') return `${recorded ? 'The recording has' : 'The server sent'} a false proof. ${reason ? REASON_TEXT[reason] : ''} ${NOTHING}`;
+  if (reason === 'no_coins_named') return `${sourced('The server', recorded)} named no coins here, so there is nothing to prove. ${NOTHING}`;
   return `${reason ? REASON_TEXT[reason] : 'Your device could not check it.'} ${NOTHING}`;
 }
 
 interface TakeProps extends Pick<ScreenProps, 'engine' | 'tip' | 'store'> {
   places: Named[];
+  recorded: boolean;
   /** A vault file that was dropped on the page. */
   vault?: Uint8Array;
 }
 
 /** This part of the table. Every file is made from one and the same proof as long as the block and the places are the same. */
-export function useTake({ engine, tip, store, places, vault }: TakeProps): SheetGroup {
+export function useTake({ engine, tip, store, places, vault, recorded }: TakeProps): SheetGroup {
   const picker = useRef<HTMLInputElement>(null);
   const made = useRef<{ key: string; made: Made }>(null);
   const busy = useRef(false);
@@ -72,7 +73,7 @@ export function useTake({ engine, tip, store, places, vault }: TakeProps): Sheet
     const key = JSON.stringify([tip?.block.block?.hash, places]);
     if (made.current?.key === key) return made.current.made;
     const outcome = await engine.freeze(places);
-    const why = whyNot(outcome);
+    const why = whyNot(outcome, recorded);
     if (why !== null || !outcome.ok || !outcome.value.file) return why ?? NOTHING;
     const { file, result, leftOut } = outcome.value;
     const now = { file: new Uint8Array(file), result, leftOut };
@@ -92,7 +93,7 @@ export function useTake({ engine, tip, store, places, vault }: TakeProps): Sheet
       const name = `origo-block-${height}.${kind}`;
       save(name, data, type);
       const without = now.leftOut.map((address) => places.find((place) => place.address === address)?.name ?? address);
-      tell(`Your device made ${name}.${without.length ? ` Not in it: ${quoted(without)}. The server named no coins there.` : ''}`);
+      tell(`Your device made ${name}.${without.length ? ` Not in it: ${quoted(without)}. ${sourced('The server', recorded)} named no coins there.` : ''}`);
     } catch (why) {
       tell(NOTHING);
       throw why;
@@ -127,9 +128,9 @@ export function useTake({ engine, tip, store, places, vault }: TakeProps): Sheet
         row('frozen', 'Frozen proof', 'It stays provable after the nodes have thrown these blocks away. Any copy of Origo can check it.', 'json',
           take('json', 'application/json', ({ file }) => file)),
         row('paper', 'Certificate', 'One page to print: the number, where it lies, the roots and the block.', 'pdf',
-          take('pdf', 'application/pdf', ({ result }) => { const page = certificate(result); return page === null ? null : latin(page); })),
+          take('pdf', 'application/pdf', ({ result }) => { const page = certificate(result, recorded); return page === null ? null : latin(page); })),
         row('page', 'Saved page', 'The same page for a screen. It opens from a disk, without a network, and has the proof in it.', 'html',
-          take('html', 'text/html', ({ result, file }) => savedPage(result, file))),
+          take('html', 'text/html', ({ result, file }) => savedPage(result, file, recorded))),
         row('table', 'Table for taxes', 'Every slot with its exact amount, and the block and the day it was proven at.', 'csv',
           take('csv', 'text/csv', ({ result }) => table(result))),
       ] : []),

@@ -3,10 +3,11 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react
 import type { AddressResult, Outcome, Trust } from '../../contracts';
 import {
   Action, CAVEAT_TEXT, CHECK_TEXT, CopyAction, Field, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, ProofAction, REASON_TEXT, SECRET_TEXT, Sheet,
-  formatAge, formatCount, formatMany, formatNoid, formatTime, share, useNow, words,
+  formatAge, formatCount, formatDate, formatMany, formatNoid, formatTime, share, sourced, words,
   type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow,
 } from '../../ui';
-import { FAILURE_TEXT } from './failure';
+import { IN_RECORDING, failureOf, isNotRecorded } from './failure';
+import { addressRows, useClock, type Recorded } from './recording';
 import { MICRO, wholeNoid } from './seen';
 
 /** The network can still replace this many of its newest blocks. */
@@ -19,14 +20,14 @@ const ALL = 'all';
 type View = Pick<SheetProps, 'said' | 'saidInk' | 'found' | 'foundInk' | 'note' | 'big' | 'stale' | 'facts' | 'proof'> & { rows?: SheetRow[] };
 
 /** Checks an address once. Mount it again to check again. */
-export function AddressScreen({ engine, tip, arg: address, store }: ScreenProps) {
+export function AddressScreen({ engine, tip, arg: address, store, recorded = null }: ScreenProps & { recorded?: Recorded | null }) {
   const [outcome, setOutcome] = useState<Outcome<AddressResult> | null>(null);
   const [chosen, choose] = useState(ALL);
   const [noting, setNoting] = useState(false);
   const newest = tip?.block.block?.height ?? 0n;
   // What was known before the server was asked. A block that comes later does not make its answer a late one.
   const [known] = useState(newest);
-  const now = useNow();
+  const now = useClock(recorded);
   const watched = useSyncExternalStore(store.subscribe, store.lists).watch.find((one) => one.address === address);
 
   useEffect(() => {
@@ -39,7 +40,9 @@ export function AddressScreen({ engine, tip, arg: address, store }: ScreenProps)
     };
   }, [engine, address]);
 
-  const { rows, ...view } = !outcome ? COUNTING : outcome.ok ? judged(outcome.value, { chosen, known, newest, now }) : failed(FAILURE_TEXT[outcome.code]);
+  const { rows, ...view } = !outcome ? (recorded ? { ...COUNTING, said: 'The recording is read\nfor this address.' } : COUNTING) : outcome.ok ? judged(outcome.value, { chosen, known, newest, now })
+    : recorded && isNotRecorded(outcome.code) ? NOT_RECORDED : failed(failureOf(outcome.code, recorded !== null));
+  const others = addressRows(recorded, address);
 
   const watch = () => {
     if (!watched) return setNoting(!noting);
@@ -67,6 +70,11 @@ export function AddressScreen({ engine, tip, arg: address, store }: ScreenProps)
       name: 'What lies here',
       rows,
     },
+    others.length > 0 && {
+      before: <div className="tools"><h2>Addresses in the recorded data</h2></div>,
+      name: 'Addresses in the recorded data',
+      rows: others,
+    },
   ];
   const form = noting && <NoteForm key="note" address={address} store={store} close={() => setNoting(false)} />;
   return <Sheet {...view} extra={form} groups={groups} chosen={chosen} choose={choose} />;
@@ -83,41 +91,47 @@ const COUNTING: View = {
 /** Nothing was checked, so this says nothing about the address. */
 const failed = (why: string): View => ({ said: why, saidInk: 'grey', found: 'Nothing was checked.\nSend it again to retry.' });
 
+/** Nobody has looked at it: it may hold anything. */
+const NOT_RECORDED: View = { said: 'This address is not\nin the recorded data.', saidInk: 'grey', found: 'It cannot be checked yet.\nThe addresses below can be.', foundInk: 'grey' };
+
 interface Around {
   chosen: string;
   known: bigint;
   newest: bigint;
-  now: bigint;
+  /** `null` in recorded data. */
+  now: bigint | null;
 }
 
 function judged({ coins: verdict, trust, serverTip }: AddressResult, { chosen, known, newest, now }: Around): View {
   const { status, reason, block, facts: held } = verdict;
   const verified = status === 'verified', forged = status === 'rejected';
-  const late = block !== null && block.height < known ? known - block.height : 0n;
+  const server = now === null ? 'The recording' : 'The server';
+  const late = now !== null && block !== null && block.height < known ? known - block.height : 0n;
   const proven = verified && late === 0n, ink = proven ? 'proven' : 'server';
-  const age = block && now - block.time;
+  const age = block && now !== null ? now - block.time : null;
   const old = age !== null && age > OLD_BLOCK_SECONDS;
   const nothing = held?.coins.length === 0;
 
   const note = [
-    reason === 'no_coins_named' ? 'The server named no coins at this address.' : reason && REASON_TEXT[reason],
-    block && serverTip > block.height && `The server reports a newer tip: block ${formatCount(serverTip)}.`,
+    reason === 'no_coins_named' ? `${server} named no coins at this address.` : reason && REASON_TEXT[reason],
+    now !== null && block && serverTip > block.height && `The server reports a newer tip: block ${formatCount(serverTip)}.`,
     old && OLD_BLOCK_TEXT,
   ].filter(Boolean).join(' ');
 
   const last = serverTip > newest ? serverTip : newest;
   // An old block is not at the tip, whatever the server calls its tip: the network does not stand still for an hour.
-  const atTip = block && !old && late === 0n && last - block.height < TIP_BLOCKS;
+  const atTip = now !== null && block && !old && late === 0n && last - block.height < TIP_BLOCKS;
   const facts: SheetFact[] = [
-    { name: 'Block', ...(block && age !== null ? { text: `${formatCount(block.height)}, ${formatAge(age)}${atTip ? ', at tip' : ''}`, ink } : { text: null }) },
+    { name: 'Block', ...(block ? { text: `${formatCount(block.height)}, ${age === null ? formatDate(block.time) : formatAge(age)}${atTip ? ', at tip' : ''}`, ink } : { text: null }) },
     ...(trust ? [{ name: 'Chain', ...chainFact(trust, proven) }] : []),
   ];
-  const proof = proofOf(verdict, trust, ink);
+  const proof = proofOf(verdict, trust, ink, now === null);
 
   if (!held) {
+    const answered = `${server} ${now === null ? 'has' : 'sent'} an answer\nabout this address.`;
     return forged
-      ? { said: 'The server sent an answer\nabout this address.', found: 'It did not pass the check\nof your device.', foundInk: 'proven', note, facts, proof }
-      : { said: 'The server sent an answer\nabout this address.', found: 'Your device could not\ncheck it.', note, facts: [{ name: 'Amount', text: null }, ...facts], proof };
+      ? { said: answered, found: 'It did not pass the check\nof your device.', foundInk: 'proven', note, facts, proof }
+      : { said: answered, found: 'Your device could not\ncheck it.', note, facts: [{ name: 'Amount', text: null }, ...facts], proof };
   }
 
   const one = held.coins.find((coin) => String(coin.slotIndex) === chosen);
@@ -125,7 +139,7 @@ function judged({ coins: verdict, trust, serverTip }: AddressResult, { chosen, k
   const what = one ? 'slot' : 'address';
   const much = amount % MICRO ? 'this much NOID and a fraction.' : 'this much NOID.';
   return {
-    said: nothing ? 'The server says\nthis address is empty.' : proven ? `This ${what} holds\n${much}` : `The server says this ${what}\nholds ${much}`,
+    said: nothing ? `${server} says\nthis address is empty.` : proven ? `This ${what} holds\n${much}` : `${server} says this ${what}\nholds ${much}`,
     found: late ? `Your device knows a later block.\nThe server is ${formatMany(late, 'block')} behind.`
       : nothing ? 'Your device cannot prove it\nwithout the whole state.'
       : !proven ? 'Your device could not\nprove it.'
@@ -138,7 +152,7 @@ function judged({ coins: verdict, trust, serverTip }: AddressResult, { chosen, k
       { name: 'Amount', text: formatNoid(amount), ink },
       { name: 'Slots', text: nothing ? 'none' : `${formatCount(count)}, ${proven ? 'all proven' : late ? 'proven at an older block' : 'not proven'}`, ink },
       ...facts,
-      { name: 'Nothing hidden', text: CAVEAT_TEXT.coins_may_be_withheld, ink: 'grey' },
+      { name: 'Nothing hidden', text: sourced(CAVEAT_TEXT.coins_may_be_withheld, now === null), ink: 'grey' },
     ],
     proof,
     rows: nothing ? undefined : [
@@ -156,7 +170,7 @@ const chainFact = (trust: Trust, proven: boolean): { text: string; ink: 'proven'
     ? { text: 'From block 0. No server was trusted.', ink: proven ? 'proven' : 'server' }
     : { text: `Checkpoint ${formatCount(trust.height)}, signed by ${trust.publisher}`, ink: 'server' };
 
-function proofOf({ status, block, checked, notChecked, facts }: AddressResult['coins'], trust: Trust | null, ink: 'proven' | 'server'): SheetProps['proof'] {
+function proofOf({ status, block, checked, notChecked, facts }: AddressResult['coins'], trust: Trust | null, ink: 'proven' | 'server', recorded: boolean): SheetProps['proof'] {
   const sent: SheetLine[] = [
     ...(facts ? [{ name: 'Slots', text: facts.coins.length ? `${formatCount(facts.coins.length)} with their paths` : 'none', ink }] : []),
     ...(block ? [{ name: 'Block', text: formatCount(block.height), ink }, { name: 'Its hash', text: block.hash, ink }] : []),
@@ -168,9 +182,9 @@ function proofOf({ status, block, checked, notChecked, facts }: AddressResult['c
   const passed = status === 'verified' || status === 'well_formed';
   const done: SheetLine[] = [
     ...checked.map((code): SheetLine => ({ name: CHECK_TEXT[code], text: passed ? 'holds' : 'looked at', ink: ink === 'proven' ? ink : 'device' })),
-    ...notChecked.map((code): SheetLine => ({ name: 'Not proven', text: CAVEAT_TEXT[code], ink: 'grey' })),
+    ...notChecked.map((code): SheetLine => ({ name: 'Not proven', text: sourced(CAVEAT_TEXT[code], recorded), ink: 'grey' })),
   ];
-  return sent.length + done.length ? { sent, checked: done } : undefined;
+  return sent.length + done.length ? { sent, checked: done, source: recorded ? IN_RECORDING : undefined } : undefined;
 }
 
 // ---------------------------------------------------------------- the watch list

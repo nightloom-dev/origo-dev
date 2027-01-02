@@ -3,15 +3,16 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import { TIP_STAGES, type FailureCode, type TipResult, type TipStage, type Trust } from '../../contracts';
 import {
   Action, CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, ProofAction, REASON_TEXT, ShareCard, Sheet, cardOf, formatAge,
-  formatCount, formatDay, formatMany, formatSize, formatTook, shortRoot, useNow, type CardWords, type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps,
+  formatCount, formatDate, formatDay, formatMany, formatSize, formatTook, shortRoot, sourced, type CardWords, type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps,
 } from '../../ui';
 import { calm } from '../../ui/motion';
 import type { Live } from './chain';
-import { FAILURE_TEXT } from './failure';
+import { FAILURE_TEXT, IN_RECORDING, failureOf } from './failure';
 import { crossPage, type Plate } from './plate';
+import { addressRows, useClock, type Recorded } from './recording';
 
 /** Only what this site can really do with no address. */
-const startsWith = (card: ReactNode): SheetGroup => ({
+const startsWith = (card: ReactNode, recorded: Recorded | null): SheetGroup => ({
   before: (
     <div className="tools">
       <h2>No address at hand? Start with one of these.</h2>
@@ -21,14 +22,15 @@ const startsWith = (card: ReactNode): SheetGroup => ({
   ),
   name: 'Where to start',
   rows: [
+    ...addressRows(recorded),
     { id: 'receipt', href: '#receipts', name: 'A receipt', cells: [{ text: 'Open its file. Your device reads it, and the file is sent nowhere.', ink: 'grey', span: 3 }] },
     { id: 'contract', href: '#contract', name: 'A contract', cells: [{ text: 'Open its file, and your device compares the rules with the address.', ink: 'grey', span: 3 }] },
   ],
 });
 
 /** The newest block, checked from the moment the page opens. `again`: the reader comes back to it. */
-export function CheckScreen({ engine, live, again }: ScreenProps & { live: Live; again: boolean }) {
-  const now = useNow();
+export function CheckScreen({ engine, live, again, recorded }: ScreenProps & { live: Live; again: boolean; recorded: Recorded | null }) {
+  const now = useClock(recorded);
   // The plate crosses the page once: only when the reader is here from the start of the very first check. Without a network
   // no check starts, so there is nothing for it to show.
   const [covering, setCovering] = useState(() => !again && live.last === null && live.stage === 0 && live.online && !calm());
@@ -63,12 +65,12 @@ export function CheckScreen({ engine, live, again }: ScreenProps & { live: Live;
   const sheet = view(live, covering, now, size);
   // Only for a block that stands in black, and for the moment when a newer one is about to take its place.
   const sure = !covering && !sheet.stale && live.last?.ok && live.last.value.block.status === 'verified';
-  const words = sure && live.tip ? cardOf(live.tip) : null;
+  const words = sure && live.tip ? cardOf(live.tip, recorded !== null) : null;
   const make = words && <Action id="card" label="Make a card for X" run={() => setCard(card?.number === words.number ? null : words)} />;
 
   return (
     <Sheet
-      tall={.33} poster={poster} {...sheet} groups={[startsWith(make)]}
+      tall={.33} poster={poster} {...sheet} groups={[startsWith(make, recorded)]}
       extra={card && <ShareCard key={card.number} card={card} close={() => setCard(null)} />}
     />
   );
@@ -92,23 +94,26 @@ function useVerifier(engine: ScreenProps['engine']) {
 // ---------------------------------------------------------------- what is known, in words
 
 const UNANSWERED = 'The server says\nthis is the latest block.';
+const LAST_RECORDED = 'This is the last block\nof the recording.';
 const heightOf = (tip: TipResult) => tip.block.block?.height ?? tip.serverTip;
 
-function view(live: Live, covering: boolean, now: bigint, size?: number): SheetProps {
+/** `now` is `null` in recorded data. Nobody is behind there, and no later block will come. */
+function view(live: Live, covering: boolean, now: bigint | null, size?: number): SheetProps {
   const { said, tip, last, online, stage } = live;
   const answer = last?.ok ? last.value : null;
   const verified = answer?.block.status === 'verified' ? answer : null;
   const fresh = verified && (!tip || heightOf(verified) > heightOf(tip));
 
   // The network comes first: without it nothing that follows can change.
-  if (!online) {
-    if (!tip) return empty('There is no network,\nso there is no block to check.', 'The verifier is on your device.\nA receipt still works.');
+  if (!online && !(now === null && tip)) {
+    if (!tip) return empty(now, 'There is no network,\nso there is no block to check.', 'The verifier is on your device.\nA receipt still works.');
     return { ...sheetOf(tip, now, true), said: 'This was the latest block\nwhen the network went away.' };
   }
   if (covering || !last || fresh) return computing(verified, said, stage, now);
   if (!last.ok) return failed(last.code, tip, now, size);
   if (!verified) return refused(last.value, tip, now);
   if (!tip) return computing(verified, said, stage, now);
+  if (now === null) return sheetOf(tip, now, true);
 
   if (verified.serverTip < heightOf(tip)) {
     return {
@@ -124,9 +129,9 @@ function view(live: Live, covering: boolean, now: bigint, size?: number): SheetP
 }
 
 /** Real progress only: the name of the stage that runs now is in the ink of the device. */
-function computing(answer: TipResult | null, said: bigint | null, stage: number, now: bigint): SheetProps {
+function computing(answer: TipResult | null, said: bigint | null, stage: number, now: bigint | null): SheetProps {
   return {
-    said: said === null ? 'The server is asked\nfor its latest block.' : UNANSWERED,
+    said: now === null ? LAST_RECORDED : said === null ? 'The server is asked\nfor its latest block.' : UNANSWERED,
     found: 'Your device is checking\nevery header up to it.',
     big: { number: said === null ? '' : formatCount(said), label: said === null ? 'No block yet' : undefined, keep: true },
     facts: factsOf(answer, now, false, answer ? undefined : TIP_STAGES[stage]),
@@ -134,42 +139,42 @@ function computing(answer: TipResult | null, said: bigint | null, stage: number,
 }
 
 /** A checked block with everything it rests on. `proven` is false when the server has given a reason to doubt its age. */
-function sheetOf(tip: TipResult, now: bigint, proven: boolean): SheetProps {
+function sheetOf(tip: TipResult, now: bigint | null, proven: boolean): SheetProps {
   const { trust, cost } = tip;
-  const age = now - (tip.block.block?.time ?? now);
+  const age = now === null ? 0n : now - (tip.block.block?.time ?? now);
   const whole = trust?.kind === 'history_step';
   const from = whole ? ',\nstarting from block 0.' : trust ? '\nfrom a signed checkpoint.' : '.';
   return {
-    said: whole ? 'This is the latest block.\nNo server was trusted for it.' : 'This is the latest block\nthe server has shown.',
+    said: now === null ? LAST_RECORDED : whole ? 'This is the latest block.\nNo server was trusted for it.' : 'This is the latest block\nthe server has shown.',
     found: `Your device checked it in ${formatTook(cost.milliseconds)}${from}`,
     note: age > OLD_BLOCK_SECONDS ? `This block is from ${formatAge(age)}. Anything that happened after it is not shown here.` : '',
     noteInk: 'server',
     big: { number: formatCount(heightOf(tip)), proven, keep: proven },
     facts: factsOf(tip, now, proven),
-    proof: proofOf(tip, proven),
+    proof: proofOf(tip, proven, now === null),
   };
 }
 
 /** The answer came, and this device does not agree with it or cannot tell. Only the first one is a forgery. */
-function refused(answer: TipResult, tip: TipResult | null, now: bigint): SheetProps {
+function refused(answer: TipResult, tip: TipResult | null, now: bigint | null): SheetProps {
   const { status, reason } = answer.block;
   const number = formatCount(answer.serverTip);
   const forged = status === 'rejected';
   const only = tip ? `The last one it checked is ${formatCount(heightOf(tip))}.` : 'It is forged or damaged.';
   return {
-    said: forged ? `The server says the latest block\nis ${number}.` : UNANSWERED,
-    found: forged ? `Your device found no such block.\n${only}` : 'Your device could not confirm it,\nso it stays the word of the server.',
+    said: now === null ? `The recording says it ends\nwith block ${number}.` : forged ? `The server says the latest block\nis ${number}.` : UNANSWERED,
+    found: forged ? `Your device found no such block.\n${only}` : 'Your device could not confirm it,\nso it stays the word of the ' + (now === null ? 'recording.' : 'server.'),
     foundInk: forged ? 'proven' : 'device',
     note: reason ? REASON_TEXT[reason] : '',
     noteInk: 'device',
     big: forged ? { number, truth: '' } : { number },
     facts: factsOf(answer, now, false),
-    proof: proofOf(answer, false),
+    proof: proofOf(answer, false, now === null),
   };
 }
 
 /** Nothing was checked this time, and that says nothing about the chain. */
-function failed(code: FailureCode, tip: TipResult | null, now: bigint, size?: number): SheetProps {
+function failed(code: FailureCode, tip: TipResult | null, now: bigint | null, size?: number): SheetProps {
   const ours = code === 'core_failed';
   if (tip) {
     return {
@@ -180,17 +185,18 @@ function failed(code: FailureCode, tip: TipResult | null, now: bigint, size?: nu
     };
   }
   const note = size === undefined ? '' : `The verifier runs on this device (${formatSize(size)}).`;
-  return { ...empty(FAILURE_TEXT[code], 'Nothing was checked.\nYour device will try again.', ours ? 'device' : 'server'), note, noteInk: 'device' };
+  const next = now === null ? 'Reload the page to try again.' : 'Your device will try again.';
+  return { ...empty(now, failureOf(code, now === null), `Nothing was checked.\n${next}`, ours ? 'device' : 'server'), note, noteInk: 'device' };
 }
 
-const empty = (said: string, found: string, saidInk: SheetProps['saidInk'] = 'device'): SheetProps => ({
-  said, saidInk, found, big: { number: '', label: 'No block' }, facts: factsOf(null, 0n, false),
+const empty = (now: bigint | null, said: string, found: string, saidInk: SheetProps['saidInk'] = 'device'): SheetProps => ({
+  said, saidInk, found, big: { number: '', label: 'No block' }, facts: factsOf(null, now, false),
 });
 
 // ---------------------------------------------------------------- under the number
 
 /** The facts of a checkpoint are our own: the design has those of a proof from block 0. */
-function factsOf(answer: TipResult | null, now: bigint, proven: boolean, active?: TipStage): SheetFact[] {
+function factsOf(answer: TipResult | null, now: bigint | null, proven: boolean, active?: TipStage): SheetFact[] {
   const ink = proven ? 'proven' : 'server';
   const block = answer?.block.block;
   const done = answer?.block.status === 'verified';
@@ -200,11 +206,11 @@ function factsOf(answer: TipResult | null, now: bigint, proven: boolean, active?
   };
   const cost = answer && `${formatSize(answer.cost.bytes)}, ${formatTook(answer.cost.milliseconds)}`;
   return [
-    fact('tip', 'Block', !answer ? '' : block ? `${shortRoot(block.hash)}, ${formatAge(now - block.time)}` : null),
+    fact('tip', 'Block', !answer ? '' : block ? `${shortRoot(block.hash)}, ${now === null ? formatDate(block.time) : formatAge(now - block.time)}` : null),
     fact('checkpoint', answer?.trust?.kind === 'history_step' ? 'History' : 'Checkpoint', !answer ? '' : answer.trust && describe(answer.trust)),
     fact('headers', 'Headers', !answer ? '' : done ? `${formatCount(answer.cost.headers)} checked` : null),
     fact('verified', 'Received and checked', cost ?? ''),
-    { name: 'Server', text: window.location.host, ink: 'grey' },
+    now === null ? { name: 'Source', text: 'recorded data', ink: 'grey' } : { name: 'Server', text: window.location.host, ink: 'grey' },
   ];
 }
 
@@ -213,11 +219,11 @@ const describe = (trust: Trust) =>
     ? `proven from block 0 to ${formatCount(trust.height)}`
     : `block ${formatCount(trust.height)}, ${formatDay(trust.publishedAt)}, signed by ${trust.publisher}`;
 
-function proofOf({ block: verdict, trust, serverTip, cost }: TipResult, proven: boolean): SheetProps['proof'] {
+function proofOf({ block: verdict, trust, serverTip, cost }: TipResult, proven: boolean, recorded: boolean): SheetProps['proof'] {
   const ink = proven ? 'proven' : 'server';
   const holds = verdict.status === 'verified';
   const sent: SheetLine[] = [
-    { name: 'Latest block', text: formatCount(serverTip), ink },
+    { name: recorded ? 'Last block' : 'Latest block', text: formatCount(serverTip), ink },
     { name: 'Headers', text: `${formatCount(cost.headers)}, the whole answer is ${formatSize(cost.bytes)}`, ink },
   ];
   if (verdict.block) sent.push({ name: 'Hash', text: verdict.block.hash, ink });
@@ -228,6 +234,7 @@ function proofOf({ block: verdict, trust, serverTip, cost }: TipResult, proven: 
   checked.push({ name: 'Time', text: `${formatTook(cost.milliseconds)} on this device`, ink: 'device' });
   if (trust?.kind === 'history_step') checked.push({ name: 'Trusted servers', text: '0', ink: 'device' });
   return {
+    source: recorded ? IN_RECORDING : undefined,
     sent,
     checked,
     after: (
@@ -235,8 +242,10 @@ function proofOf({ block: verdict, trust, serverTip, cost }: TipResult, proven: 
         {trust?.kind === 'checkpoint' && (
           <p>Blocks before {formatCount(trust.height)} were not checked here. For them you rely on {trust.publisher}, who signed the checkpoint.</p>
         )}
-        {verdict.notChecked.filter((code) => code !== 'trusts_checkpoint').map((code) => <p key={code}>{CAVEAT_TEXT[code]}</p>)}
-        <p>The server sees your IP address and every address you ask about. It can also keep a fresh block from you.</p>
+        {verdict.notChecked.filter((code) => code !== 'trusts_checkpoint' && !(recorded && code === 'newer_blocks_may_be_withheld')).map((code) => <p key={code}>{sourced(CAVEAT_TEXT[code], recorded)}</p>)}
+        {recorded
+          ? <p>The recording ends here, and later blocks are not in it. This site sees your IP address and which of its addresses you open.</p>
+          : <p>The server sees your IP address and every address you ask about. It can also keep a fresh block from you.</p>}
       </>
     ),
   };
