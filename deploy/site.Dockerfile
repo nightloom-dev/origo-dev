@@ -18,6 +18,8 @@ COPY tsconfig.json vite.config.ts index.html ./
 COPY app app
 COPY public public
 COPY src src
+# The page for developers names the commit of the node.
+COPY vendor/upstream.json vendor/
 COPY --from=core /src/target/wasm32-unknown-unknown/release/origo_core.wasm src/core/
 RUN npx vite build
 

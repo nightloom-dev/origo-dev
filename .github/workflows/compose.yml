@@ -1,0 +1,48 @@
+name: compose
+# `docker compose up` on a clean machine, as deploy/README.md describes it. The node is compiled from source, so this runs only
+# when the deployment changes. No other check waits for it.
+on:
+  push:
+    branches-ignore: ['gh-readonly-queue/**']
+    paths: ['deploy/**', '.github/workflows/compose.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compose-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room for the build of the node
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup && df -h /
+      - run: docker compose build
+      - run: docker compose up -d
+      - name: The site and the relay answer
+        run: |
+          for path in / /app/ /v1/tip; do
+            curl -sSf --retry 30 --retry-delay 5 --retry-all-errors -o /dev/null -w "%{http_code} $path\n" "http://localhost$path"
+          done
+          curl -sSf http://localhost:8787/v1/tip
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"paranoid_walletSend","params":[]}' http://localhost:8787/rpc)" = 403
+      - name: The node catches up with the network
+        run: |
+          timeout 40m sh -c 'until docker compose ps node | grep -q "(healthy)"; do sleep 15; done'
+          curl -sSf http://localhost/v1/tip
+      - name: The recorder reads the node through the relay
+        run: python3 record.py http://localhost "$RUNNER_TEMP/recorded"
+      # To refresh public/recorded: start this workflow by hand, then take the files from here.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorded
+          path: ${{ runner.temp }}/recorded
+      - name: Logs
+        if: always()
+        run: docker compose ps; docker compose logs --tail 60; df -h /; free -m
