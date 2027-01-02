@@ -20,14 +20,14 @@ function headerRange(checkpoint: Checkpoint, height: bigint, tip: bigint): { fro
   return { from: to === entry ? height : min(height, contextStart(entry)), to };
 }
 
-/** Checks the receipt by itself when it gets no block. */
-type Verify<T> = (core: Core, at?: BlockAt) => Verdict<T>;
-
-/** Throws `RelayFailure` when the server fails before the block of the receipt is looked up. */
+/**
+ * `verify` checks the receipt by itself when it gets no block. Throws `RelayFailure` when the server fails before the block
+ * is looked up.
+ */
 export async function checkReceipt<T extends { claimedHeight: bigint }>(
   fetch: Fetch,
   core: () => Promise<Core>,
-  verify: Verify<T>,
+  verify: (core: Core, at?: BlockAt) => Verdict<T>,
 ): Promise<{ verdict: Verdict<T>; trust: Trust | null }> {
   const alone = { verdict: verify(await core()), trust: null };
   if (alone.verdict.status !== 'well_formed' || !alone.verdict.facts) return alone;
@@ -52,18 +52,14 @@ export async function checkReceipt<T extends { claimedHeight: bigint }>(
 }
 
 /** The same check for a reader: when the server failed, the receipt is still judged by itself. */
-async function readReceipt<T extends { claimedHeight: bigint }>(
-  fetch: Fetch,
-  core: () => Promise<Core>,
-  verify: Verify<T>,
-): Promise<{ verdict: Verdict<T>; trust: Trust | null }> {
+const readReceipt: typeof checkReceipt = async (fetch, core, verify) => {
   try {
     return await checkReceipt(fetch, core, verify);
   } catch (error) {
     if (error instanceof RelayFailure) return { verdict: verify(await core()), trust: null };
     throw error;
   }
-}
+};
 
 /** The coins of a contract that was read, or `null` when the server failed: the rules are readable without it. */
 async function contractCoins(
