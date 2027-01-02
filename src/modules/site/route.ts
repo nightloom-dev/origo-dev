@@ -1,5 +1,5 @@
 // The address of a screen is a plain word: `#address-o1…` is the screen "address" with the argument "o1…".
-import { HIDDEN, readInput } from '../../ui';
+import { HIDDEN, MENU, readInput } from '../../ui';
 
 /** The screens and their names in the title of the page. */
 const TITLES = {
@@ -43,6 +43,13 @@ export function placeOf(hash: string): Place {
 
 export const titleOf = (at: Word) => (at === 'check' ? TITLES.check : `${TITLES[at]} – Origo`);
 export const nameOf = (at: Word) => TITLES[at];
+
+/** The logo and the menu from left to right. */
+const LINE: readonly Word[] = ['check', ...MENU.map(([word]) => word)];
+/** What has no word there lies behind the last one. */
+const lies = (at: Word) => (LINE.includes(at) ? LINE.indexOf(at) : LINE.length);
+/** Where a screen lies, seen from another one: 1 is right, -1 is left. */
+export const sideOf = (from: Word, to: Word) => (lies(to) < lies(from) ? -1 : 1);
 
 const isWord = (word: string): word is Word => Object.hasOwn(TITLES, word);
 const puzzled = (ask?: string): Place => ({ at: 'check', arg: '', hash: '#check', ask });

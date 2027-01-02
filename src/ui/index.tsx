@@ -11,7 +11,7 @@ export { shares } from './cut';
 export { Action, Choice, CopyAction, Field, Track } from './controls';
 export { share, words } from './depth';
 export * from './format';
-export { Header } from './header';
+export { Header, MENU } from './header';
 export { HIDDEN } from './hidden';
 export { inkOf } from './ink';
 export { Mark } from './mark';

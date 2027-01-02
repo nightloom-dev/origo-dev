@@ -4,13 +4,14 @@ import { HIDDEN } from './hidden';
 import { Mark } from './mark';
 import { Search, type SearchHandle } from './search';
 
-const MENU = [
+/** The words of the menu from left to right, without the hidden ones. */
+export const MENU = ([
   ['portfolio', 'Portfolio'],
   ['receipts', 'Receipts'],
   ['vaults', 'Vaults'],
   ['lab', 'Lie lab'],
   ['developers', 'Developers'],
-] as const;
+] as const).filter(([word]) => !HIDDEN.includes(word));
 
 interface HeaderProps {
   /** The screen that is open, by its word in the address of the page. */
@@ -29,7 +30,7 @@ export function Header({ at, said, proven, offline, open, search }: HeaderProps)
     <header>
       <Search ref={search} offline={offline} open={open} before={<Mark said={said} proven={proven} />}>
         <nav aria-label="Screens">
-          {MENU.filter(([word]) => !HIDDEN.includes(word)).map(([word, label]) => (
+          {MENU.map(([word, label]) => (
             <a key={word} href={`#${word}`} aria-current={word === at ? 'page' : undefined}>
               {label}
             </a>
