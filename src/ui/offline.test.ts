@@ -22,6 +22,12 @@ test('names the block, the day, the root, the sums and who signed the checkpoint
   expect(text).not.toMatch(/block 0|No server/);
 });
 
+test('of recorded data it names the recording, not a server', async () => {
+  const text = open(await ui.savedPage(snapshot(), undefined, true)).body.textContent;
+  expect(text).toContain('The recording may have left coins out.');
+  expect(text).not.toMatch(/the server/i);
+});
+
 test('a sum under one NOID stands in the headline, and no zero is drawn', async () => {
   const headline = async (micro: bigint) => {
     const page = open(await ui.savedPage(snapshot([place('Till', 'q', micro)])));

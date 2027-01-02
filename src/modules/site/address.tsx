@@ -3,10 +3,10 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react
 import type { AddressResult, Outcome, Trust } from '../../contracts';
 import {
   Action, CAVEAT_TEXT, CHECK_TEXT, CopyAction, Field, OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, ProofAction, REASON_TEXT, SECRET_TEXT, Sheet,
-  formatAge, formatCount, formatDate, formatMany, formatNoid, formatTime, share, words,
+  formatAge, formatCount, formatDate, formatMany, formatNoid, formatTime, share, sourced, words,
   type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps, type SheetRow,
 } from '../../ui';
-import { IN_RECORDING, failureOf, isNotRecorded, sourced } from './failure';
+import { IN_RECORDING, failureOf, isNotRecorded } from './failure';
 import { addressRows, useClock, type Recorded } from './recording';
 import { MICRO, wholeNoid } from './seen';
 

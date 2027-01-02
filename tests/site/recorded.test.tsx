@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // The site built on recorded data: it says so everywhere, asks nobody twice and never speaks of this moment.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { AddressResult, Engine, FailureCode, Outcome, TipResult } from '../../src/contracts';
+import type { AddressResult, Engine, FailureCode, Frozen, LieResult, Outcome, TipResult } from '../../src/contracts';
 import { Site } from '../../src/modules/site';
 import type { Recording } from '../../src/modules/site/recording';
 import { createStore } from '../../src/ui';
+import { snapshot } from '../../src/ui/frozen.example';
 import { stubResizeObserver } from '../../src/ui/testing';
 
 const DAY = 86_400;
@@ -37,15 +38,17 @@ const holds = (address: string): AddressResult => ({
   trust, serverTip: HEIGHT,
 });
 
-function open(hash: string, { recording = Promise.resolve(RECORDING), tip = ok(TIP) }: { recording?: Promise<Recording> | null; tip?: Outcome<TipResult> } = {}) {
+interface Answers { recording?: Promise<Recording> | null; tip?: Outcome<TipResult>; lie?: Outcome<LieResult>; frozen?: Outcome<Frozen> }
+
+function open(hash: string, { recording = Promise.resolve(RECORDING), tip = ok(TIP), lie = fail('not_recorded'), frozen = fail('core_failed') }: Answers = {}) {
   window.history.replaceState(null, '', hash);
   const engine = {
     ready: vi.fn<Engine['ready']>(async () => ok({ wasmBytes: 2048 })),
     checkTip: vi.fn<Engine['checkTip']>(async () => tip),
     checkAddress: vi.fn<Engine['checkAddress']>(async (address) => (address === STRANGER ? fail('not_recorded') : ok(holds(address)))),
     checkDocument: vi.fn<Engine['checkDocument']>(async () => fail('core_failed')),
-    playLie: vi.fn<Engine['playLie']>(async () => fail('not_recorded')),
-    freeze: vi.fn<Engine['freeze']>(async () => fail('core_failed')),
+    playLie: vi.fn<Engine['playLie']>(async () => lie),
+    freeze: vi.fn<Engine['freeze']>(async () => frozen),
     checkFrozen: vi.fn<Engine['checkFrozen']>(async () => fail('core_failed')),
   };
   render(<Site engine={engine} receipts={() => null} documents={() => null} recording={recording} />);
@@ -165,4 +168,55 @@ test('the lab lies about a recorded address and asks for another one when it is 
   expect(text()).toContain('It cannot be checked yet.');
   expect(document.querySelector('#real')).not.toBeNull();
   expect(text()).not.toContain('Who tells the truth');
+});
+
+describe('the source is the recording, not a server,', () => {
+  const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+  const watch = () => createStore().keep({ watch: [{ address: FIRST, note: 'Savings' }] });
+
+  test('on the card for X, which also names the day', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    open('#check');
+    await settle(1000);
+    await press('Make a card for X');
+    await settle(1000);
+    const card = screen.getByRole('img', { name: /Parano1d is verified/ }).getAttribute('aria-label')!.replaceAll('\u00a0', ' ');
+    expect(card).toContain('The recording holds 2 KB of proof from 1 January 2027');
+    expect(card).not.toMatch(/the server/i);
+  });
+
+  test('in the open proof of the portfolio', async () => {
+    watch();
+    open('#portfolio');
+    await settle(1000);
+    await press('Show the proof');
+    await settle(1000);
+    expect(text()).toContain('In the recording');
+    expect(text()).not.toMatch(/the server/i);
+  });
+
+  test('in the lab, when the address has no coins to lie about', async () => {
+    const none: LieResult['honest'] = { status: 'unverified', reason: 'no_coins_named', block, checked: [], notChecked: [], facts: null };
+    open('#lab', { lie: ok({ honest: none, trust, played: null }) });
+    await settle(1000);
+    expect(text()).toContain('The recording named no coins');
+    expect(text()).not.toMatch(/the server/i);
+  });
+
+  test.each(['Certificate', 'Saved page'])('in what is taken away: %s', async (name) => {
+    const files: Blob[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(4))));
+    // jsdom makes no addresses for files and saves nothing.
+    URL.createObjectURL = (data) => `blob:${files.push(data as Blob)}`;
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    watch();
+    open('#portfolio', { frozen: ok({ file: new Uint8Array([1]), result: snapshot(), leftOut: [] }) });
+    await settle(1000);
+    await press(name);
+    await vi.waitFor(() => expect(files).toHaveLength(1), { timeout: 4_000 });
+    const file = await files[0]!.text();
+    expect(file).toContain('The recording may have left coins out.');
+    expect(file).not.toMatch(/the server/i);
+  });
 });

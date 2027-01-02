@@ -21,8 +21,5 @@ export const failureOf = (code: FailureCode | 'not_recorded', recorded: boolean)
 /** The head over what was sent, in the proof. */
 export const IN_RECORDING = 'In the recording';
 
-/** The shared texts name a server as the source. In recorded data the source is the recording. */
-export const sourced = (text: string, recorded: boolean) => (recorded ? text.replace(/\bThe server\b/g, 'The recording') : text);
-
 /** What a screen says when the storage takes nothing more. */
 export const FULL = 'This browser has no room left. Nothing was changed.';

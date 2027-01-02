@@ -3,11 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { flushSync } from 'react-dom';
 import {
   Action, CopyAction, Field, ProofAction, SECRET_TEXT, Sheet, formatAge, formatAmount, formatCount, formatDate, formatMany, formatNoid, formatTook,
-  readInput, shortAddress, shortRoot, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
+  readInput, shortAddress, shortRoot, sourced, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
 } from '../../ui';
 import { sure, words } from '../../ui/depth';
 import { REASON_TEXT, STATUS_TEXT } from '../../ui/text';
-import { FULL, failureOf, isNotRecorded, sourced } from './failure';
+import { FULL, IN_RECORDING, failureOf, isNotRecorded } from './failure';
 import { atOneBlock, createPlaces, isVerified, newest, type Answer, type Seen } from './places';
 import { useClock, type Recorded } from './recording';
 import { MICRO, isStale, rooted, wholeNoid } from './seen';
@@ -111,6 +111,7 @@ function view(places: readonly Place[], one: boolean, seen: Seen, now: bigint | 
     stale,
     facts,
     proof: last ? {
+      source: now === null ? IN_RECORDING : undefined,
       sent: [
         { name: 'Slots', text: `${formatCount(coins.length)} with their paths`, ink },
         { name: 'Block', text: `${formatCount(last.height)}, ${shortRoot(last.hash)}`, ink },

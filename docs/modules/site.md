@@ -32,7 +32,7 @@ src/contracts, src/ui.
 - The card for X is offered only while the newest answer is verified. It is a snapshot: a later block does not change it.
 - A build on recorded data (`recording.tsx`): `recorded` is `null` on a usual site. Else the notice stands over every screen, the
   clock is `null` and a date stands where the age was, a good answer is never asked for again, and the source is called the
-  recording (`sourced`). An address that is not in it is neither empty nor false: the screen offers those that are.
+  recording (`sourced` of `src/ui`), also in what is taken away: the card for X, the certificate and the saved page. An address that is not in it is neither empty nor false: the screen offers those that are.
 - "From block 0" and "No server was trusted" appear only with `trust.kind = history_step`.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.
 - Portfolio checks its addresses one after another (`places.ts`). Amounts are added up in black only when all of them are

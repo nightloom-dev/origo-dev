@@ -1,7 +1,7 @@
 // The words of the Lie lab. What was found and why comes from the verdict of the core: nothing here knows the end beforehand.
 import type { Lie, LieChange, LieResult, Reason, Trust } from '../../contracts';
 import {
-  OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, formatAmount, formatCount, formatMany, formatNoid, formatTook,
+  OLD_BLOCK_SECONDS, OLD_BLOCK_TEXT, REASON_TEXT, formatAmount, formatCount, formatMany, formatNoid, formatTook, sourced,
   type SheetLine, type SheetProps,
 } from '../../ui';
 
@@ -64,14 +64,14 @@ const REAL: Record<Lie['kind'], [what: string, wrongFile: string]> = {
 };
 
 /** Why there is nothing to compare a lie with. A lie is played only against data that is verified. */
-function notPlayed(kind: Lie['kind'], { honest: { status, reason, checked }, trust }: LieResult): View {
+function notPlayed(kind: Lie['kind'], { honest: { status, reason, checked }, trust }: LieResult, recorded: boolean): View {
   const [what, wrongFile] = REAL[kind];
   const big = nothing('Nothing to compare with');
   if (wrongFile && status === 'unverified' && reason === 'not_supported_here' && checked.length === 0) {
     return { said: wrongFile, saidInk: 'grey', found: 'There is nothing to compare\na lie with.', big };
   }
   if (reason === 'no_coins_named') {
-    return { said: 'The server named no coins\nat this address.', found: 'There is nothing to compare\na lie with.', big };
+    return { said: sourced('The server named no coins\nat this address.', recorded), found: 'There is nothing to compare\na lie with.', big };
   }
   const refused = status === 'rejected';
   return {
@@ -100,7 +100,7 @@ interface Around {
 
 export function viewOf(kind: Lie['kind'], result: LieResult, around: Around): View {
   const { honest, played } = result;
-  if (!played) return notPlayed(kind, result);
+  if (!played) return notPlayed(kind, result, around.now === null);
   const { change, verdict } = played;
   const { own, told, known, now } = around;
   const { block } = honest;

@@ -2,9 +2,9 @@
 // once in a file that only the password opens.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Frozen, FrozenResult, Outcome } from '../../contracts';
-import { Action, Field, Track, certificate, formatMany, prepare, savedPage, type ScreenProps, type SheetGroup, type SheetRow } from '../../ui';
+import { Action, Field, Track, certificate, formatMany, prepare, savedPage, sourced, type ScreenProps, type SheetGroup, type SheetRow } from '../../ui';
 import { REASON_TEXT } from '../../ui/text';
-import { FULL, failureOf, sourced } from './failure';
+import { FULL, failureOf } from './failure';
 import { save, table } from './save';
 import { isVault, lockUp, unlock } from './vaultfile';
 
@@ -128,9 +128,9 @@ export function useTake({ engine, tip, store, places, vault, recorded }: TakePro
         row('frozen', 'Frozen proof', 'It stays provable after the nodes have thrown these blocks away. Any copy of Origo can check it.', 'json',
           take('json', 'application/json', ({ file }) => file)),
         row('paper', 'Certificate', 'One page to print: the number, where it lies, the roots and the block.', 'pdf',
-          take('pdf', 'application/pdf', ({ result }) => { const page = certificate(result); return page === null ? null : latin(page); })),
+          take('pdf', 'application/pdf', ({ result }) => { const page = certificate(result, recorded); return page === null ? null : latin(page); })),
         row('page', 'Saved page', 'The same page for a screen. It opens from a disk, without a network, and has the proof in it.', 'html',
-          take('html', 'text/html', ({ result, file }) => savedPage(result, file))),
+          take('html', 'text/html', ({ result, file }) => savedPage(result, file, recorded))),
         row('table', 'Table for taxes', 'Every slot with its exact amount, and the block and the day it was proven at.', 'csv',
           take('csv', 'text/csv', ({ result }) => table(result))),
       ] : []),

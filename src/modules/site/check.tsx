@@ -3,11 +3,11 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import { TIP_STAGES, type FailureCode, type TipResult, type TipStage, type Trust } from '../../contracts';
 import {
   Action, CAVEAT_TEXT, CHECK_TEXT, OLD_BLOCK_SECONDS, ProofAction, REASON_TEXT, ShareCard, Sheet, cardOf, formatAge,
-  formatCount, formatDate, formatDay, formatMany, formatSize, formatTook, shortRoot, type CardWords, type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps,
+  formatCount, formatDate, formatDay, formatMany, formatSize, formatTook, shortRoot, sourced, type CardWords, type ScreenProps, type SheetFact, type SheetGroup, type SheetLine, type SheetProps,
 } from '../../ui';
 import { calm } from '../../ui/motion';
 import type { Live } from './chain';
-import { FAILURE_TEXT, IN_RECORDING, failureOf, sourced } from './failure';
+import { FAILURE_TEXT, IN_RECORDING, failureOf } from './failure';
 import { crossPage, type Plate } from './plate';
 import { addressRows, useClock, type Recorded } from './recording';
 
@@ -65,7 +65,7 @@ export function CheckScreen({ engine, live, again, recorded }: ScreenProps & { l
   const sheet = view(live, covering, now, size);
   // Only for a block that stands in black, and for the moment when a newer one is about to take its place.
   const sure = !covering && !sheet.stale && live.last?.ok && live.last.value.block.status === 'verified';
-  const words = sure && live.tip ? cardOf(live.tip) : null;
+  const words = sure && live.tip ? cardOf(live.tip, recorded !== null) : null;
   const make = words && <Action id="card" label="Make a card for X" run={() => setCard(card?.number === words.number ? null : words)} />;
 
   return (
