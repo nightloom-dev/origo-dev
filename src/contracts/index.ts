@@ -185,7 +185,7 @@ export interface Core {
 }
 
 /** Failures that are not about the data. They are never shown as a forgery. */
-export type FailureCode = 'server_down' | 'server_busy' | 'server_answer' | 'bad_address' | 'core_failed';
+export type FailureCode = 'server_down' | 'server_busy' | 'server_answer' | 'not_recorded' | 'bad_address' | 'core_failed';
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; code: FailureCode; detail: string };
 

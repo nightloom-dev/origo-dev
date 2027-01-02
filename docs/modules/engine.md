@@ -59,4 +59,3 @@ src/contracts, src/core.
 - `recordedFetch` in `recorded.ts` answers the paths of the relay from the files, and `/checkpoint.json` goes to the site as usual.
   `about.json` is read first. An address that is not in it is `not_recorded`, and no request names it. Anything else that is not
   recorded is a 404, as from the relay. A proof is found by its place in the file, so what it says is judged by the core.
-- `not_recorded` is not in `FailureCode` of the contract yet, so `engine.ts` casts it once.
