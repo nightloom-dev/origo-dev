@@ -34,7 +34,7 @@
 - The landing page runs without React, so it imports single files of `src/ui` that need none (`digits`, `cut`, `motion`,
   `format`, `readInput`, `inks.css`) and never `src/ui/index.tsx`. React modules import the index.
 - `contracts/core.md`: checks, verdicts, the WebAssembly interface. `contracts/relay-http.md`: paths, errors, caching.
-  `contracts/checkpoint.md`: the file and the signed bytes.
+  `contracts/checkpoint.md`: the file and the signed bytes. `contracts/recorded.md`: the files of a site without a relay.
 - `VerifiedBlock` is the only source of a state root or a transaction root, and only `chain` and `history` create one.
   It never leaves the WebAssembly module: JavaScript holds the number of a verified chain and names a height in it.
 
