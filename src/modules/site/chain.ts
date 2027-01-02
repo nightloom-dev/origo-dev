@@ -19,8 +19,11 @@ export interface Live {
   online: boolean;
 }
 
-/** Checks the tip again and again while somebody listens. Fits `useSyncExternalStore`. */
-export function createChain(engine: Pick<Engine, 'checkTip'>) {
+/**
+ * Checks the tip again and again while somebody listens. Fits `useSyncExternalStore`.
+ * `recorded`: the data never changes, so one answer is enough, and no clock ever starts a check.
+ */
+export function createChain(engine: Pick<Engine, 'checkTip'>, recorded = false) {
   let live: Live = { said: null, tip: null, last: null, stage: 0, online: navigator.onLine };
   let running = false;
   let next = 0;
@@ -35,7 +38,7 @@ export function createChain(engine: Pick<Engine, 'checkTip'>) {
   // Starts the check when its time has come, and otherwise sets the clock. Safe to call at any moment.
   const proceed = () => {
     clearTimeout(timer);
-    if (running || listeners.size === 0) return;
+    if (running || listeners.size === 0 || (recorded && live.last?.ok)) return;
     const wait = next - performance.now();
     if (wait > 0) timer = setTimeout(proceed, wait);
     // Without a network nobody can say anything new, and nobody looks at a hidden page. Their events come back here.
@@ -48,7 +51,7 @@ export function createChain(engine: Pick<Engine, 'checkTip'>) {
     const start = performance.now();
     const outcome = await engine.checkTip(() => change({ stage: live.stage + 1 }));
     const end = performance.now();
-    next = end + Math.max(LEAST_WAIT, DURATIONS * (end - start));
+    if (!recorded) next = end + Math.max(LEAST_WAIT, DURATIONS * (end - start));
     if (outcome.ok) {
       const { block, serverTip } = outcome.value;
       const known = live.tip?.block.block?.height ?? -1n;
@@ -60,7 +63,7 @@ export function createChain(engine: Pick<Engine, 'checkTip'>) {
       }
     } else change({ last: outcome });
     running = false;
-    proceed();
+    if (!recorded) proceed();
   };
 
   const network = () => {

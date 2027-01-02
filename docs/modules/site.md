@@ -3,7 +3,7 @@
 - Owner: naezo (see OWNERS)
 - Paths: `src/modules/site/`, `src/app/`, `tests/site/`
 - Contracts: `Engine` in `src/contracts`
-- Related ADRs: ADR-0006, ADR-0009, ADR-0010
+- Related ADRs: ADR-0006, ADR-0009, ADR-0010, ADR-0011
 
 ## Purpose
 
@@ -12,7 +12,7 @@ over but hidden: nothing tells us names, funds, exchanges, pools or votes yet.
 
 ## Public API
 
-`Site`: takes an `Engine` and the document screens. Routes: `#check` (the default), `#address-<address>`, `#portfolio`,
+`Site`: takes an `Engine`, the document screens and, in a build on recorded data, the promise of what the recording says about itself. Routes: `#check` (the default), `#address-<address>`, `#portfolio`,
 `#receipts`, `#contract`, `#developers`, `#lab`, `#proof`, `#find-<text>`. A hidden or unknown route opens Check.
 
 ## Depends on
@@ -30,6 +30,9 @@ src/contracts, src/ui.
 - The way to another screen is the `Passage` of `src/ui`. Its side follows the logo and the menu (`sideOf` in `route.ts`); a screen
   without a word there lies behind the last one. The same screen with another address or file is no way: all is there at once.
 - The card for X is offered only while the newest answer is verified. It is a snapshot: a later block does not change it.
+- A build on recorded data (`recording.tsx`): `recorded` is `null` on a usual site. Else the notice stands over every screen, the
+  clock is `null` and a date stands where the age was, a good answer is never asked for again, and the source is called the
+  recording (`sourced`). An address that is not in it is neither empty nor false: the screen offers those that are.
 - "From block 0" and "No server was trusted" appear only with `trust.kind = history_step`.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.
 - Portfolio checks its addresses one after another (`places.ts`). Amounts are added up in black only when all of them are

@@ -52,8 +52,8 @@ export const COMPUTING: View = {
 };
 
 /** Nobody has lied here: nothing was checked at all. */
-export const failed = (why: string): View => ({
-  said: why, saidInk: 'grey', found: 'Nothing was checked.\nPlay it again to retry.', big: nothing('Nothing was checked'),
+export const failed = (why: string, next = 'Nothing was checked.\nPlay it again to retry.'): View => ({
+  said: why, saidInk: 'grey', found: next, big: nothing('Nothing was checked'),
 });
 
 const REAL: Record<Lie['kind'], [what: string, wrongFile: string]> = {
@@ -92,7 +92,8 @@ interface Around {
   told: boolean;
   /** The newest block that was known before the server was asked. */
   known: bigint;
-  now: bigint;
+  /** `null` in recorded data: there is no age to speak of. */
+  now: bigint | null;
   /** The address the lie is about. */
   address: string;
 }
@@ -106,7 +107,7 @@ export function viewOf(kind: Lie['kind'], result: LieResult, around: Around): Vi
   // A receipt and the entry of a checkpoint have old blocks of their own. Only coins are looked up at the newest one.
   const fresh = change.what === 'balance' || change.what === 'terms';
   const late = fresh && block && block.height < known ? known - block.height : 0n;
-  const old = fresh && block !== null && now - block.time > OLD_BLOCK_SECONDS;
+  const old = fresh && now !== null && block !== null && now - block.time > OLD_BLOCK_SECONDS;
   const stale = late > 0n;
   const proof = proofOf(result, played, around, stale);
   const aside = [late && `The server is ${formatMany(late, 'block')} behind.`, old && OLD_BLOCK_TEXT];

@@ -2,13 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Action, CopyAction, Field, ProofAction, SECRET_TEXT, Sheet, formatAge, formatAmount, formatCount, formatMany, formatNoid, formatTook,
-  readInput, shortAddress, shortRoot, useNow, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
+  Action, CopyAction, Field, ProofAction, SECRET_TEXT, Sheet, formatAge, formatAmount, formatCount, formatDate, formatMany, formatNoid, formatTook,
+  readInput, shortAddress, shortRoot, type ScreenProps, type SheetFact, type SheetProps, type SheetRow,
 } from '../../ui';
 import { sure, words } from '../../ui/depth';
 import { REASON_TEXT, STATUS_TEXT } from '../../ui/text';
-import { FAILURE_TEXT, FULL } from './failure';
+import { FULL, failureOf, isNotRecorded, sourced } from './failure';
 import { atOneBlock, createPlaces, isVerified, newest, type Answer, type Seen } from './places';
+import { useClock, type Recorded } from './recording';
 import { MICRO, isStale, rooted, wholeNoid } from './seen';
 import { useTake } from './take';
 
@@ -27,16 +28,17 @@ const coinsOf = (answer?: Answer) => (answer?.ok && isVerified(answer) ? answer.
 const isEmpty = (answer?: Answer) => answer?.ok === true && answer.value.coins.reason === 'no_coins_named';
 
 /** Why an address that was asked for is not proven. */
-function whyNot(answer: Answer): string {
-  if (!answer.ok) return answer.code === 'server_down' ? 'The server does not answer.' : FAILURE_TEXT[answer.code];
+function whyNot(answer: Answer, recorded: boolean): string {
+  if (!answer.ok) return answer.code === 'server_down' && !recorded ? 'The server does not answer.' : failureOf(answer.code, recorded);
   const { reason, status } = answer.value.coins;
-  return reason ? REASON_TEXT[reason] : `${STATUS_TEXT[status]}.`;
+  return reason ? sourced(REASON_TEXT[reason], recorded) : `${STATUS_TEXT[status]}.`;
 }
 
 type Said = Pick<SheetProps, 'said' | 'saidInk' | 'found' | 'foundInk'>;
 
 /** The two sentences. `places` is everything or the chosen one. */
-function sentences(places: readonly Place[], one: boolean, seen: Seen, proven: boolean, total: bigint): Said {
+function sentences(places: readonly Place[], one: boolean, seen: Seen, proven: boolean, total: bigint, recorded: boolean): Said {
+  const server = recorded ? 'The recording' : 'The server';
   const { answers } = seen;
   const many = places.length > 1;
   const who = one && places[0] ? `“${nameOf(places[0])}”` : `your ${many ? formatMany(places.length, 'place') : 'only place'}`;
@@ -44,9 +46,9 @@ function sentences(places: readonly Place[], one: boolean, seen: Seen, proven: b
   const open = places.filter(({ address }) => !isVerified(answers.get(address)));
 
   if (open.length === 0) {
-    const said = `The server said ${who} ${hold}\nthis much NOID.`;
-    if (seen.lost === 'server_down') return { said, found: 'It does not answer now,\nso your device cannot check it.' };
-    if (seen.lost) return { said, found: `${FAILURE_TEXT[seen.lost]}\nThis is from the last check.` };
+    const said = `${server} said ${who} ${hold}\nthis much NOID.`;
+    if (seen.lost === 'server_down' && !recorded) return { said, found: 'It does not answer now,\nso your device cannot check it.' };
+    if (seen.lost) return { said, found: `${failureOf(seen.lost, recorded)}\nThis is from the last check.` };
     if (seen.behind) return { said: said.replace('said', 'says'), found: `Your device knows a later block.\nThe server is ${formatMany(seen.behind, 'block')} behind.` };
     if (proven) return { said: `${who.replace(/^your/, 'Your')} ${hold}\nthis much NOID.`, found: words(true, 'every slot', FAST) };
     return { said: said.replace('said', 'says'), found: seen.checking ? CHECKING : 'The blocks kept changing,\nso this is not the sum of one block.' };
@@ -55,10 +57,10 @@ function sentences(places: readonly Place[], one: boolean, seen: Seen, proven: b
   const known = total > 0n;
   const atLeast = `${who.replace(/^your/, 'Your')} ${hold}\nat least this much NOID.`;
   if (open.some(({ address }) => !answers.has(address))) {
-    return { said: known ? atLeast : `The server is asked\nwhat ${who} ${hold}.`, found: CHECKING };
+    return { said: known ? atLeast : `${server} is ${recorded ? 'read for' : 'asked'}\nwhat ${who} ${hold}.`, found: CHECKING };
   }
   if (open.every(({ address }) => isEmpty(answers.get(address))) && !known) {
-    return { said: `The server says ${who}\n${hold} nothing.`, found: 'Your device cannot prove it\nwithout the whole state.' };
+    return { said: `${server} says ${who}\n${hold} nothing.`, found: 'Your device cannot prove it\nwithout the whole state.' };
   }
   const isLie = ({ address }: Place) => {
     const answer = answers.get(address);
@@ -68,18 +70,18 @@ function sentences(places: readonly Place[], one: boolean, seen: Seen, proven: b
   const first = open.find(isLie) ?? open.find(({ address }) => !isEmpty(answers.get(address))) ?? open[0]!;
   const answer = answers.get(first.address)!;
   const lie = isLie(first);
-  const why = whyNot(answer);
+  const why = whyNot(answer, recorded);
   if (known) {
     const rest = open.length - 1;
-    const said = seen.lost ? `The server said ${who} ${hold}\nat least this much NOID.` : atLeast;
+    const said = seen.lost ? `${server} said ${who} ${hold}\nat least this much NOID.` : atLeast;
     return { said, found: `“${nameOf(first)}”${rest ? ` and ${formatCount(rest)} more are` : ' is'} not in it.\n${why}`, foundInk: lie ? 'proven' : 'device' };
   }
-  if (lie) return { said: `The server sent a false proof\nof what “${nameOf(first)}” holds.`, found: why, foundInk: 'proven' };
+  if (lie) return { said: `${server} ${recorded ? 'has' : 'sent'} a false proof\nof what “${nameOf(first)}” holds.`, found: why, foundInk: 'proven' };
   return { said: `Nobody has proven yet\nwhat ${who} ${hold}.`, saidInk: 'grey', found: why };
 }
 
 /** The number, its words and what it rests on, for everything or for the chosen address. */
-function view(places: readonly Place[], one: boolean, seen: Seen, now: bigint): SheetProps {
+function view(places: readonly Place[], one: boolean, seen: Seen, now: bigint | null): SheetProps {
   const list = places.map(({ address }) => seen.answers.get(address));
   const done = list.filter((answer) => isVerified(answer));
   const coins = done.flatMap((answer) => coinsOf(answer)?.coins ?? []);
@@ -100,11 +102,11 @@ function view(places: readonly Place[], one: boolean, seen: Seen, now: bigint): 
   const facts: SheetFact[] = [
     { name: 'Exactly', ...(told ? { text: formatNoid(total), ink } : unknown) },
     { name: 'Slots', ...(told ? { text: `${formatCount(coins.length)}, ${proven ? 'all proven' : `in ${formatCount(done.length)} of ${formatMany(list.length, 'place')}`}`, ink } : unknown) },
-    { name: 'Seen at', ...(last ? { text: `block ${formatCount(last.height)}, ${formatAge(now - last.time)}`, ink } : unknown) },
+    { name: 'Seen at', ...(last ? { text: `block ${formatCount(last.height)}, ${now === null ? formatDate(last.time) : formatAge(now - last.time)}`, ink } : unknown) },
   ];
   // The number fills with black while the addresses are checked. What is still open after that leaves all of it olive.
   return {
-    ...sentences(places, one, seen, proven, total),
+    ...sentences(places, one, seen, proven, total, now === null),
     big: { number, label: number ? formatNoid(total) : 'The amount is not known', proven, share: waits ? done.length / list.length : 0 },
     stale,
     facts,
@@ -132,27 +134,29 @@ const NO_PLACE: SheetProps = {
 };
 
 /** What stands at the end of a row that is not chosen. */
-function aside(answer?: Answer): string {
+function aside(answer: Answer | undefined, recorded: boolean): string {
   const facts = coinsOf(answer);
   if (facts) return facts.total % MICRO ? `exactly ${formatAmount(facts.total)}` : '';
   if (!answer) return '';
-  if (!answer.ok) return answer.code === 'server_down' ? 'It does not answer.' : FAILURE_TEXT[answer.code];
+  if (!answer.ok) return answer.code === 'server_down' && !recorded ? 'It does not answer.' : failureOf(answer.code, recorded);
   if (isEmpty(answer)) return 'Nothing proves it is empty.';
   return answer.value.coins.status === 'rejected' ? 'Its proof is false.' : 'Not checked.';
 }
 
 /** `vault`: a vault file that was dropped on the page. It waits here for its password. */
-export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { vault?: Uint8Array }) {
+export function PortfolioScreen({ engine, tip, store, vault, recorded = null }: ScreenProps & { vault?: Uint8Array; recorded?: Recorded | null }) {
   const lists = useSyncExternalStore(store.subscribe, store.lists);
   const { watch } = lists;
   const [places] = useState(() => createPlaces(engine));
   const seen = useSyncExternalStore(places.subscribe, places.seen);
   useEffect(() => places.watch(watch.map(({ address }) => address)), [places, watch]);
+  const now = useClock(recorded);
+  const still = recorded !== null;
+  // A tip makes the addresses be asked again. Recorded answers stay the same.
   useEffect(() => {
-    if (tip) places.tip(tip);
-  }, [places, tip]);
+    if (tip && !still) places.tip(tip);
+  }, [places, tip, still]);
 
-  const now = useNow();
   const [picked, choose] = useState(ALL);
   const [asks, setAsks] = useState<'erase' | Place | null>(null);
   const one = watch.find(({ address }) => address === picked);
@@ -177,7 +181,7 @@ export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { v
     return FULL;
   };
 
-  const take = useTake({ engine, tip, store, vault, places: watch.map((place) => ({ name: nameOf(place), address: place.address })) });
+  const take = useTake({ engine, tip, store, vault, recorded: still, places: watch.map((place) => ({ name: nameOf(place), address: place.address })) });
 
   const stale = isStale(seen);
   const row = (place: Place): SheetRow => {
@@ -197,7 +201,7 @@ export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { v
       cells: [
         { text: <CopyAction className="act address" title="Copy the address" label={shortAddress(address)} text={address} /> },
         facts ? formatMany(facts.coins.length, 'slot') : '',
-        { text: chosen === address ? tools : aside(answer), ink: 'grey' },
+        { text: chosen === address ? tools : aside(answer, still), ink: 'grey' },
       ],
     };
   };
@@ -212,7 +216,10 @@ export function PortfolioScreen({ engine, tip, store, vault }: ScreenProps & { v
   };
   // It stays while the addresses are asked again, and the focus with it.
   const asked = watch.every(({ address }) => seen.answers.has(address));
-  const missing = watch.length > 0 && asked && (stale || watch.some(({ address }) => seen.answers.get(address)?.ok === false));
+  const missing = watch.length > 0 && asked && (stale || watch.some(({ address }) => {
+    const answer = seen.answers.get(address);
+    return answer?.ok === false && !isNotRecorded(answer.code);
+  }));
   const kept = [
     [watch.length, 'address', 'addresses'], [lists.contracts.length, 'contract', 'contracts'], [lists.receipts.length, 'receipt', 'receipts'],
   ] as const;

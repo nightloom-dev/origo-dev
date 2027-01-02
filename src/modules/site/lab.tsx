@@ -1,14 +1,15 @@
 // Lie to your device: four ways to cheat an ordinary client, and below, who tells the truth at this moment.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Lie, LieResult, Outcome } from '../../contracts';
 import {
-  Action, Choice, Field, ProofAction, SECRET_TEXT, Sheet, formatCount, formatMany, formatTook, readInput, useNow, type NumberHandle, type ScreenProps, type SheetRow,
+  Action, Choice, Field, ProofAction, SECRET_TEXT, Sheet, formatCount, formatMany, formatTook, readInput, type NumberHandle, type ScreenProps, type SheetRow,
 } from '../../ui';
 import { calm } from '../../ui/motion';
 import type { Live } from './chain';
-import { FAILURE_TEXT } from './failure';
+import { FAILURE_TEXT, failureOf, isNotRecorded } from './failure';
 import './lab.css';
 import { COMPUTING, LIES, LIE_IDS, asking, failed, viewOf, type LieId, type Need } from './lies';
+import { useClock, type Recorded } from './recording';
 
 const MICRO = 1_000_000n;
 /** A number is played when the reader has stopped typing. */
@@ -38,24 +39,27 @@ function lieOf(id: LieId, { address, receipt, contract }: Things, claim: bigint 
   }
 }
 
-export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { live: Live }) {
+export function LabScreen({ engine, tip, arg, store, live, recorded }: ScreenProps & { live: Live; recorded: Recorded | null }) {
   const [id, setId] = useState<LieId>(isLie(arg) ? arg : 'inflated-balance');
   /** The number of the reader, in micro-NOID. */
   const [claim, setClaim] = useState<bigint | null>(null);
   const [typed, setTyped] = useState('');
   const [cleared, setCleared] = useState(false);
   // What the reader keeps here comes first: nothing has to be typed then.
-  const [things, setThings] = useState<Things>(() => {
+  const [kept, setThings] = useState<Things>(() => {
     const { watch, receipts, contracts } = store.lists();
     return { address: watch[0]?.address ?? '', receipt: receipts[0]?.file ?? null, contract: contracts[0]?.file ?? null };
   });
+  // Recorded data can be tried at once, without an address of the reader.
+  const sample = recorded?.about?.addresses.find(({ coins }) => coins > 0)?.address ?? '';
+  const things = useMemo(() => (kept.address ? kept : { ...kept, address: sample }), [kept, sample]);
   const [giving, setGiving] = useState(false);
   const [turn, setTurn] = useState(0);
   const newest = tip?.block.block?.height ?? 0n;
   const latest = useRef(newest);
   const [answer, setAnswer] = useState<{ outcome: Outcome<LieResult>; known: bigint } | null>(null);
   const [told, setTold] = useState(false);
-  const now = useNow();
+  const now = useClock(recorded);
   const number = useRef<NumberHandle>(null);
   /** The number goes away at once and the next one comes with the answer, both from this side. */
   const side = useRef<NumberHandle['side']>(1);
@@ -137,15 +141,16 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
     start();
   };
 
+  const unknown = answer?.outcome.ok === false && isNotRecorded(answer.outcome.code);
   const view = !lie ? asking(needs ?? 'address')
-    : !answer ? COMPUTING
-    : !answer.outcome.ok ? failed(FAILURE_TEXT[answer.outcome.code])
+    : !answer ? (recorded ? { ...COMPUTING, said: 'The real data is read\nfrom the recording.' } : COMPUTING)
+    : !answer.outcome.ok ? failed(failureOf(answer.outcome.code, recorded !== null), unknown ? 'It cannot be checked yet.\nTry another one.' : undefined)
     : viewOf(lie.kind, answer.outcome.value, {
       own, told, now, known: answer.known, address: things.address,
-      note: own ? 'You are the lying server now. Try to find a number that gets through.' : note,
+      note: own ? `You are the lying server${recorded ? '' : ' now'}. Try to find a number that gets through.` : note,
     });
   const big = view.big && view.big.truth !== undefined ? { ...view.big, onFall: () => setTold(true) } : view.big;
-  const stuck = !lie || (answer?.outcome.ok === true && !played) || (answer?.outcome.ok === false && answer.outcome.code === 'bad_address');
+  const stuck = !lie || unknown || (answer?.outcome.ok === true && !played) || (answer?.outcome.ok === false && answer.outcome.code === 'bad_address');
 
   return (
     <>
@@ -171,7 +176,8 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
               </div>
             ),
           },
-          {
+          // Nobody is asked while recorded data is shown.
+          !recorded && {
             before: <div className="tools"><h2>Who tells the truth right now?</h2></div>,
             name: 'Who tells the truth right now?',
             head: ['Server', ['Checked in', 'checked in'], '', 'Your device says', 'Latest block'],
