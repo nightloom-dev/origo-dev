@@ -73,6 +73,14 @@ describe('a forged receipt', () => {
     const result = await network({ tip: 499 }).play({ kind: 'forged_receipt', file: receipt });
     expect(result).toMatchObject({ honest: { status: 'well_formed', reason: 'no_verified_block' }, trust: null, played: null });
   });
+
+  test.each(['/v1/tip', '/checkpoint.json', '/v1/headers'])('needs a server that answers %s', async (broken) => {
+    const { engine, state } = network();
+    state.onRequest = (path) => {
+      if (path.startsWith(broken)) throw new TypeError('Failed to fetch');
+    };
+    expect(await engine.playLie({ kind: 'forged_receipt', file: receipt })).toMatchObject({ ok: false, code: 'server_down' });
+  });
 });
 
 describe('changed terms', () => {

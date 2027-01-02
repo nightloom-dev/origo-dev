@@ -20,7 +20,10 @@ function headerRange(checkpoint: Checkpoint, height: bigint, tip: bigint): { fro
   return { from: to === entry ? height : min(height, contextStart(entry)), to };
 }
 
-/** `verify` checks the receipt by itself when it gets no block. */
+/**
+ * `verify` checks the receipt by itself when it gets no block. Throws `RelayFailure` when the server fails before the block
+ * is looked up.
+ */
 export async function checkReceipt<T extends { claimedHeight: bigint }>(
   fetch: Fetch,
   core: () => Promise<Core>,
@@ -48,6 +51,16 @@ export async function checkReceipt<T extends { claimedHeight: bigint }>(
   }
 }
 
+/** The same check for a reader: when the server failed, the receipt is still judged by itself. */
+const readReceipt: typeof checkReceipt = async (fetch, core, verify) => {
+  try {
+    return await checkReceipt(fetch, core, verify);
+  } catch (error) {
+    if (error instanceof RelayFailure) return { verdict: verify(await core()), trust: null };
+    throw error;
+  }
+};
+
 /** The coins of a contract that was read, or `null` when the server failed: the rules are readable without it. */
 async function contractCoins(
   fetch: Fetch,
@@ -74,9 +87,9 @@ export async function checkDocument(
   const kind = loaded.detectDocument(file);
   switch (kind) {
     case 'payment_receipt':
-      return { kind, ...(await checkReceipt(fetch, core, (module, at) => module.verifyPaymentReceipt(file, at))) };
+      return { kind, ...(await readReceipt(fetch, core, (module, at) => module.verifyPaymentReceipt(file, at))) };
     case 'contract_receipt':
-      return { kind, ...(await checkReceipt(fetch, core, (module, at) => module.verifyContractReceipt(file, at))) };
+      return { kind, ...(await readReceipt(fetch, core, (module, at) => module.verifyContractReceipt(file, at))) };
     case 'contract': {
       const verdict = loaded.decodeContract(file);
       const address = verdict.status === 'well_formed' ? verdict.facts?.address : undefined;

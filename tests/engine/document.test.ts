@@ -197,16 +197,42 @@ describe('a receipt', () => {
     expect(forgotten).toEqual([3]);
   });
 
-  test.each(['/v1/tip', '/checkpoint.json', '/v1/headers'])('fails without a verdict when %s is down', async (broken) => {
-    const server = relay({ status: (path) => (path.startsWith(broken) ? down() : undefined) });
-    expect(await check(server.fetch, core().stand)).toMatchObject({ ok: false, code: 'server_down' });
+  describe.each(['payment_receipt', 'contract_receipt'] as const)('of the kind %s', (kind) => {
+    const alone = { ok: true, value: { kind, trust: null, verdict: { status: 'well_formed', reason: 'no_verified_block', block: null } } };
+
+    test.each(['/v1/tip', '/checkpoint.json', '/v1/headers'])('is checked by itself when %s is down', async (broken) => {
+      const server = relay({ status: (path) => (path.startsWith(broken) ? down() : undefined) });
+      expect(await check(server.fetch, core({ kind }).stand)).toMatchObject(alone);
+      expect(server.requests.at(-1)).toContain(broken);
+    });
+
+    test('is checked by itself without a network', async () => {
+      const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+      expect(await check(offline, core({ kind }).stand)).toMatchObject(alone);
+    });
+
+    test('is still rejected when the server is down', async () => {
+      const result = await check(relay({ status: down }).fetch, core({ kind, alone: 'rejected' }).stand);
+      expect(result).toMatchObject({ ok: true, value: { kind, trust: null, verdict: { status: 'rejected' } } });
+    });
+
+    test('has no verdict when the core fails and the server is down', async () => {
+      const { stand } = core({ kind });
+      for (const verify of [stand.verifyPaymentReceipt, stand.verifyContractReceipt]) {
+        verify.mockImplementation(() => {
+          throw new Error('unreachable');
+        });
+      }
+      expect(await check(relay({ status: down }).fetch, stand)).toMatchObject({ ok: false, code: 'core_failed' });
+    });
   });
 
   test.each<[string, RelayOptions]>([
     ['cuts the headers short', { status: (path) => (path.startsWith('/v1/headers') ? new Response(new Uint8Array(212)) : undefined) }],
     ['is behind every entry', { tip: 2000 }],
-  ])('fails without a verdict when the server %s', async (_, options) => {
-    expect(await check(relay(options).fetch, core({ height: 1000n }).stand)).toMatchObject({ ok: false, code: 'server_answer' });
+  ])('is checked by itself when the server %s', async (_, options) => {
+    const result = await check(relay(options).fetch, core({ height: 1000n }).stand);
+    expect(result).toMatchObject({ ok: true, value: { trust: null, verdict: { status: 'well_formed', reason: 'no_verified_block' } } });
   });
 });
 
