@@ -13,7 +13,8 @@ const ATTEMPTS = 4;
 
 export type Proofs = [SlotProof, ...SlotProof[]];
 
-function batches(indices: number[]): number[][] {
+/** The parts of a list of slots that are proven one by one. */
+export function batches(indices: number[]): number[][] {
   const result: number[][] = [];
   let batch: number[] = [];
   const segments = new Set<number>();

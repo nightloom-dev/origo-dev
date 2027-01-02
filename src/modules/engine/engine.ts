@@ -1,4 +1,4 @@
-import type { Core, Engine, FailureCode, Outcome } from '../../contracts';
+import type { Core, Engine, Outcome } from '../../contracts';
 import { loadCore } from '../../core';
 import { checkCoins } from './address';
 import { checkDocument } from './document';
@@ -7,7 +7,8 @@ import { playLie } from './lie';
 import { type Fetch, RelayFailure } from './relay';
 import { TipChains, checkTip } from './tip';
 
-const failed = (code: FailureCode, detail: string): Outcome<never> => ({ ok: false, code, detail });
+// The contract does not list `not_recorded` yet. Screens have a sentence for it.
+const failed = (code: RelayFailure['code'], detail: string) => ({ ok: false, code, detail }) as Outcome<never>;
 
 /**
  * The engine without the worker around it. `loadWasm` returns the bytes of the module, `fetch` reaches the site and

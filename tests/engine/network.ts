@@ -18,9 +18,9 @@ const leafOf = (s: SlotProof['slots'][number]) => sha([s.slotIndex, s.value, s.c
 export const rootOf = (slots: SlotProof['slots'], siblings: string[] = []) => sha([...slots.map(leafOf), ...siblings].sort().join());
 const enough = (hash: string) => hash.startsWith('00');
 
-/** The 32 bytes of an address: its letters without the prefix and the checksum, 5 bits each. */
+/** The 32 bytes of an address: its letters in either case, without the prefix and the checksum, 5 bits each. */
 export function ownerOf(address: string): string {
-  const bits = [...address.slice(2, -6)].map((c) => 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const bits = [...address.toLowerCase().slice(2, -6)].map((c) => 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'.indexOf(c).toString(2).padStart(5, '0')).join('');
   return bits.slice(0, 256).replace(/.{4}/g, (four) => parseInt(four, 2).toString(16));
 }
 
@@ -133,6 +133,8 @@ export function network({ values = [70n, 30n], owner = OWNER, spoilHeaders, tip 
       return result.value;
     },
     engine,
+    fetch,
+    core,
   };
 }
 

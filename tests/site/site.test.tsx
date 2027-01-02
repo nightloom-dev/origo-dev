@@ -46,7 +46,7 @@ function result(status: Status = 'verified', age = 120, serverTip = 300_000n): A
 }
 
 const ok = <T,>(value: T): Outcome<T> => ({ ok: true, value });
-const fail = (code: FailureCode): Outcome<never> => ({ ok: false, code, detail: 'detail' });
+const fail = (code: FailureCode | 'not_recorded') => ({ ok: false, code, detail: 'detail' }) as Outcome<never>;
 
 function open(answer: Outcome<AddressResult> | Promise<Outcome<AddressResult>> = ok(result()), file: Outcome<DocumentResult> = ok(RECEIPT), checkTip: Engine['checkTip'] = async () => fail('server_down')) {
   const engine = {
@@ -152,7 +152,8 @@ describe('address', () => {
     expect(document.querySelector('.face')).toBeNull();
   });
 
-  test.each<[FailureCode, string]>([
+  test.each<[FailureCode | 'not_recorded', string]>([
+    ['not_recorded', 'This address is not in the recorded data.'],
     ['server_down', 'The server cannot be reached.'],
     ['server_busy', 'The server is busy.'],
     ['server_answer', 'The server sent an answer that cannot be read.'],

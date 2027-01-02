@@ -26,7 +26,7 @@ interface Contents {
 }
 
 /** One address can be written in two cases, with spaces around it and with either of two checksums. */
-const sameAddress = (address: string) => address.trim().toLowerCase().slice(0, -CHECKSUM_LETTERS);
+export const sameAddress = (address: string) => address.trim().toLowerCase().slice(0, -CHECKSUM_LETTERS);
 
 const sum = (amounts: bigint[]) => amounts.reduce((total, amount) => total + amount, 0n);
 const slotsOf = (proofs: SlotProof[]) => proofs.flatMap(({ slots }) => slots);

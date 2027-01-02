@@ -1,4 +1,7 @@
 import type { Engine, Outcome, TipStage } from '../../contracts';
+import { RECORDED, type Recording, readRecording } from './recorded';
+
+export type { Recording };
 
 /** Messages between the page and the worker. */
 export interface Call {
@@ -43,3 +46,9 @@ export function startEngine(): Engine {
     checkFrozen: (file) => call('checkFrozen', [file]),
   };
 }
+
+/**
+ * What the site is recorded from, or `null` when it asks a live relay. The promise is rejected when the file cannot be
+ * read.
+ */
+export const recording = (): Promise<Recording> | null => (RECORDED ? readRecording((path) => fetch(path)) : null);

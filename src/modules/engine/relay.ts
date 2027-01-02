@@ -8,7 +8,8 @@ export type Fetch = (path: string) => Promise<Response>;
 /** The request failed because of the network or the server. It says nothing about the data. */
 export class RelayFailure extends Error {
   constructor(
-    readonly code: FailureCode,
+    /** `not_recorded`: the site is built on recorded answers of a node, and this is not among them. */
+    readonly code: FailureCode | 'not_recorded',
     detail: string,
   ) {
     super(detail);
@@ -47,12 +48,13 @@ export function metered(fetch: Fetch): { fetch: Fetch; received: () => number } 
   };
 }
 
-async function get<T>(fetch: Fetch, path: string, read: (response: Response) => Promise<T>): Promise<T> {
+export async function get<T>(fetch: Fetch, path: string, read: (response: Response) => Promise<T>): Promise<T> {
   for (let retry = 0; ; retry++) {
     let response: Response;
     try {
       response = await fetch(path);
-    } catch {
+    } catch (error) {
+      if (error instanceof RelayFailure) throw error;
       // The text of the error may repeat the path, and with it the address.
       throw new RelayFailure('server_down', 'the server cannot be reached');
     }
@@ -82,11 +84,13 @@ export const getCheckpoint = (fetch: Fetch): Promise<Checkpoint> => json(fetch, 
 export const getTip = (fetch: Fetch): Promise<Tip> =>
   json(fetch, '/v1/tip', (body) => ({ height: u64(body.height), hash: hash(body.hash), logSlots: u32(body.logSlots) }));
 
+/** The indices of a list of slots, ascending and without repeats. */
+export const slotIndices = (slots: unknown): number[] =>
+  [...new Set(list(slots, (slot) => u32(object(slot).slotIndex)))].sort((a, b) => a - b);
+
 /** The indices of the slots the server says the address owns, ascending. */
 export const getSlotIndices = (fetch: Fetch, address: string): Promise<number[]> =>
-  json(fetch, `/v1/owners/${encodeURIComponent(address)}/slots`, (body) =>
-    [...new Set(list(body.slots, (slot) => u32(object(slot).slotIndex)))].sort((a, b) => a - b),
-  );
+  json(fetch, `/v1/owners/${encodeURIComponent(address)}/slots`, ({ slots }) => slotIndices(slots));
 
 export const getSlotProof = (fetch: Fetch, indices: number[]): Promise<SlotProof> =>
   json(fetch, `/v1/slot-proofs?indices=${indices.join(',')}`, readSlotProof);
