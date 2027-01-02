@@ -179,15 +179,16 @@ describe('what is not recorded', () => {
 
 test('headers of the real network are cut out of the file by their height', async () => {
   const all = new Uint8Array(readFileSync('crates/relay/fixtures/headers.bin'));
-  const first = 447_185n;
-  const about = { recordedAt: '1798888473', tip: { height: '450100', hash: '08'.repeat(32), logSlots: 24 }, firstHeight: String(first), addresses: [] };
+  const node = JSON.parse(readFileSync('crates/relay/fixtures/about.json', 'utf8'));
+  const [first, last] = [BigInt(node.first_height), BigInt(node.last_height)];
+  const about = { recordedAt: '1798888473', tip: { height: String(last), hash: '08'.repeat(32), logSlots: 24 }, firstHeight: String(first), addresses: [] };
   const fetch = recordedFetch(serve({ [ABOUT]: JSON.stringify(about), [HEADERS]: all }).fetch);
-  const part = await getHeaders(fetch, 449_000n, 449_010n);
+  const part = await getHeaders(fetch, first + 1815n, first + 1825n);
   expect(part).toEqual(all.slice(1815 * SIZE, 1826 * SIZE));
-  expect(Buffer.from(part).readBigUInt64LE(104)).toBe(449_000n);
-  expect(await getHeaders(fetch, first, 450_100n)).toEqual(all);
+  expect(Buffer.from(part).readBigUInt64LE(104)).toBe(first + 1815n);
+  expect(await getHeaders(fetch, first, last)).toEqual(all);
   await expect(getHeaders(fetch, first - 1n, first)).rejects.toMatchObject({ code: 'server_answer' });
-  await expect(getHeaders(fetch, 450_100n, 450_101n)).rejects.toMatchObject({ code: 'server_answer' });
+  await expect(getHeaders(fetch, last, last + 1n)).rejects.toMatchObject({ code: 'server_answer' });
 });
 
 describe('the page', () => {
