@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lhlib import (ID_RE, RELEASED, ROOT, bd_env, bd_json, bd_run, ci_state, cloud_run, common_dir,  # noqa: E402
+from lhlib import (ID_RE, RELEASED, ROOT, SLICE_MAX, bd_env, bd_json, bd_run, ci_state, cloud_run, common_dir,  # noqa: E402
                    conventional, diff_lines, dispatcher_running, find_branch, fork_point, git, load_profile,
                    meta_of, not_started, owners, project_conf, pulls, review_model, run, since_approve, task_in,
                    unreleased, verify_mode)
@@ -291,7 +291,9 @@ def status_lines(p, heartbeat=True, seed=True):
             out.append(f"⚠ **main красный: {wf}** — 2 прогона подряд (gh run view {rid}); "
                        + (f"вопрос людям {new}" if new else "вопрос людям уже задан"))
     if project_conf()[1]["public"] and fresh() and (n := unreleased()):
-        out.append(f"**Релиз:** в публичном репозитории нет {n} мерж. из main. Готов цельный кусок — `scripts/release`")
+        out.append(f"**Релиз:** в публичном репозитории нет {n} мерж. из main. Готов цельный кусок — `scripts/release`"
+                   + (f"; их уже на несколько кусков, выпусти по частям: `--at <коммит>`, больше {SLICE_MAX} разом он не возьмёт"
+                      if n > SLICE_MAX // 2 else ""))
 
     others = {}
     for i in f_recent.result()[0] or []:

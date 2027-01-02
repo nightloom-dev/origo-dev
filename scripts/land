@@ -13,6 +13,7 @@ Refuses unless:
   gates = true; without gates it lands at once and the neighbour gets a message to look at it afterwards;
 - verify is green on HEAD: the CI run on this SHA (verify = "ci"; --trust-ci forces it) or the local evidence
   <git-common-dir>/longhaul/verify/<sha> (verify = "local");
+- a milestone it closes in MILESTONES.md is released: the public repository ([process] public) has its tag v0.<n>.*;
 - gitleaks (if installed) finds no secrets in the branch commits — checked before the push.
 A branch behind origin/main (branch protection wants it up to date) is rebased under the land lock: the same patch
 keeps the approve; a changed patch is pushed and goes back to review; a conflict goes back to the worker.
@@ -39,8 +40,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lhlib import (ROOT, bd_json, bd_run, ci_state, cloud_run, common_dir, contract_paths,  # noqa: E402
                    conventional, dispatcher_running, find_branch, first_message, fork_point, gate, git, load_profile,
-                   message_problem, meta_of, notify_lead, owners, project_conf, reap, run, same_change, task_in, under, verify_mode,
-                   worktree_of)
+                   message_problem, meta_of, notify_lead, owners, project_conf, public_url, reap, run, same_change, task_in, under,
+                   verify_mode, worktree_of)
+
 
 LEAD_CODE_MAX = 20  # lines of code a lead/human branch lands without review
 NOT_CODE = re.compile(r"(^|/)(docs|e2e)/|\.md$")
@@ -154,6 +156,22 @@ def code_lines(base, head, paths=None):
         if a != "-" and not NOT_CODE.search(path) and (paths is None or under(path, paths)):
             n += int(a) + int(d)
     return n
+
+
+def not_released(base, head):
+    """Why a milestone this branch closes (status: demo or done) cannot be closed: nobody outside has seen it."""
+    if not project_conf()[1]["public"]:
+        return ""
+    closed = lambda c: set(re.findall(r"(?m)^## M(\d+)\b.*status:\s*(?:demo|done)", git("show", f"{c}:docs/state/MILESTONES.md")))  # noqa: E731
+    for n in sorted(closed(head) - closed(base), key=int):
+        rc, out = run(["git", "ls-remote", "--tags", public_url(), f"v0.{n}.*"], timeout=60)
+        if rc != 0:
+            return f"публичный репозиторий не открылся, релиз M{n} не проверить: {out.strip()[-200:]} — повтори"
+        if not out.strip():
+            return (f"M{n} закрывается без релиза: в публичном репозитории нет тега v0.{n}.0. Выпусти, что накопилось (`scripts/release`, "
+                    f"по частям — `--at <коммит>`), последний кусок — с `--tag v0.{n}.0`; всё уже вышло — повтори последний релиз "
+                    "с тем же --title и этим тегом")
+    return ""
 
 
 def rebase_on_main(p, task_id, branch, head):
@@ -279,6 +297,9 @@ def main(argv):
         die(f"ветка меняет контракты ({', '.join(contracts[:3])}): нужен approve лида соседа на этот коммит — "
             f"он ставит `scripts/bd update {task_id} --set-metadata peer_approve=<sha>` после своего просмотра")
 
+    bad = not_released(base, head)
+    if bad:
+        die(bad)
     bad = conventional() and message_problem("\n\n".join(first_message(base, head)), task_id)
     if bad:
         die(f"первый коммит {branch} станет PR, а в нём {bad}. Перепиши (`scripts/verify --only commits` проверит): "

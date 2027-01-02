@@ -917,8 +917,9 @@ def lead(p, st):
 
 def land_asked(p, st, args):
     """`scripts/land` in the lead's cloud session: the same land here, only with the arguments it may have. `release` —
-    its `scripts/release`: [title, notes, tag] and, maybe, --carried; it tells the lead itself how it ended."""
-    if args[:1] == ["release"] and all(isinstance(a, str) for a in args) and len(args) >= 4 and args[4:] in ([], ["--carried"]):
+    its `scripts/release`: [title, notes, tag] and, maybe, --at <sha>, --carried, --whole; it tells the lead itself how it ended."""
+    if args[:1] == ["release"] and all(isinstance(a, str) for a in args) and len(args) >= 4 and all(
+            re.fullmatch(r"--at|--carried|--whole|[0-9a-f]{40}", a) for a in args[4:]):
         DIR.mkdir(parents=True, exist_ok=True)
         proc = subprocess.Popen([str(ROOT / "scripts" / "release"), "--title", args[1], *(["--tag", args[3]] if args[3] else []), *args[4:]],
                                 cwd=ROOT, stdin=subprocess.PIPE, stdout=(DIR / "release.log").open("w"), text=True,
