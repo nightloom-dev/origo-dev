@@ -40,38 +40,60 @@ def address(raw):
     return "o1" + "".join("qpzry9x8gf2tvdw0s3jn54khce6mua7l"[w] for w in words + [check >> 5 * (5 - i) & 31 for i in range(6)])
 
 
+def result(text):
+    return json.loads(text).get("result")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    info = ask("getChainInfo")
-    save("chain-info", info)
-    save("history-step-terminal", ask("getHistoryStepTerminal"))
-    save("chain-info-after-terminal", ask("getChainInfo"))
-    tip = json.loads(info)["result"]["height"]
-    headers, miners = [], []
-    for height in range(tip - COUNT + 1, tip + 1):
-        header = bytes.fromhex(json.loads(ask("getHeaderByHeight", height))["result"])
-        assert len(header) == 212 and int.from_bytes(header[104:112], "little") == height, height
-        headers.append(header)
-        if header[112:144] not in miners:
-            miners.append(header[112:144])
-    (OUT / "headers.bin.gz").write_bytes(gzip.compress(b"".join(headers), mtime=0))
-
+    tip = result(ask("getChainInfo"))["height"]
+    miners = []
+    for height in range(tip - 400, tip + 1):
+        miner = bytes.fromhex(result(ask("getHeaderByHeight", height)))[112:144]
+        if miner not in miners:
+            miners.append(miner)
     # the owner of the fewest coins, but of two at least: the answer stays small
     found = []
-    for miner in miners[:40]:
-        text = ask("getSlotsByOwner", address(miner))
-        slots = [s["slot_index"] for s in json.loads(text).get("result") or [] if not s["empty"]]
+    for miner in miners[:60]:
+        slots = [s["slot_index"] for s in result(ask("getSlotsByOwner", address(miner))) or [] if not s["empty"]]
         if len(slots) >= 2:
-            found.append((len(slots), address(miner), text, slots))
-    size, owner, text, slots = min(found, key=lambda f: f[0])
-    save("slots-by-owner", text)
-    indices = sorted(slots)[:3]
-    save("chain-info-before-proof", ask("getChainInfo"))
-    save("slot-proof", ask("getSlotProof", indices))  # the release 2.1.0 has no such call: then the error is saved
+            found.append((len(slots), address(miner), sorted(slots)))
+    size, owner, slots = min(found)
+    taken = slots[:3]
+    empty = next(i for i in range(taken[0] + 1, taken[0] + 5000) if (result(ask("getSlot", i)) or {}).get("empty"))
+
+    # Everything against one tip: a new block in between, and it starts again.
+    for attempt in range(40):
+        before = ask("getChainInfo")
+        answers = {
+            "chain-info": before,
+            "slots-by-owner": ask("getSlotsByOwner", owner),
+            "slot-proof": ask("getSlotProof", taken),
+            "slot-proof-empty": ask("getSlotProof", [empty]),
+            "slot-proof-mixed": ask("getSlotProof", sorted([*taken, empty])),
+            "slot-empty": ask("getSlot", empty),
+            "history-step-terminal": ask("getHistoryStepTerminal"),
+        }
+        if result(before)["height"] == result(ask("getChainInfo"))["height"]:
+            break
+        time.sleep(2)
+    else:
+        sys.exit("the tip moved on every attempt")
+    for name, text in answers.items():
+        save(name, text)
+    tip = result(before)["height"]
+    headers = []
+    for height in range(tip - COUNT + 1, tip + 1):
+        header = bytes.fromhex(result(ask("getHeaderByHeight", height)))
+        assert len(header) == 212 and int.from_bytes(header[104:112], "little") == height, height
+        headers.append(header)
+    (OUT / "headers.bin.gz").write_bytes(gzip.compress(b"".join(headers), mtime=0))
     about = {"recorded": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "first_height": tip - COUNT + 1,
-             "last_height": tip, "owner": owner, "coins_of_owner": size, "proof_indices": indices}
+             "last_height": tip, "owner": owner, "coins_of_owner": size, "proof_indices": taken, "empty_index": empty}
     save("about", json.dumps(about, indent=1))
     print(json.dumps(about))
+    for name, text in answers.items():
+        print(name, len(text), text[:300])
 
 
 if __name__ == "__main__":
