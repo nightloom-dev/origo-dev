@@ -1,0 +1,12 @@
+{
+ "recorded": "2027-01-02T11:14:33Z",
+ "first_height": 447185,
+ "last_height": 450100,
+ "owner": "o1y5ap22zs6uuf094a6ypd8pd2xksmve9l57s7gzgyg9ld2nhczt6qtkq5hx",
+ "coins_of_owner": 7,
+ "proof_indices": [
+  595946,
+  600510,
+  606211
+ ]
+}

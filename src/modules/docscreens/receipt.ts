@@ -16,10 +16,12 @@ const MICRO = 1_000_000n;
 /** Nodes throw the body of a block away after this many blocks. */
 const KEPT_BLOCKS = 42n;
 
-export const FAILED: Record<FailureCode, string> = {
+/** `not_recorded`: the site is built on recorded answers of a node, and they have no such address or block. */
+export const FAILED: Record<FailureCode | 'not_recorded', string> = {
   server_down: 'The server does not answer,\nso your device cannot check it.',
   server_busy: 'The server is busy now,\nso your device cannot check it.',
   server_answer: 'The server sent something else,\nso your device cannot check it.',
+  not_recorded: 'It is not in the recorded data,\nso your device cannot check it.',
   bad_address: 'The check did not start\non your device.',
   core_failed: 'The check did not start\non your device.',
 };

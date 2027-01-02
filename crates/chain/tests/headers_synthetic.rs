@@ -1,40 +1,26 @@
 //! The header chain against a signed checkpoint. The data is synthetic: the headers are made here and mined by the
 //! node's own `search_pow` at its easiest target. The test key is not trusted by any build.
 
+mod common;
+
 use std::sync::OnceLock;
 
-use chain::{checkpoint, verify_header_chain, CONTEXT_HEADERS, HEADER_BYTES};
-use contracts::{Caveat, Check, Checkpoint, CheckpointEntry, Hash32, Reason, Status, Trust};
-use ed25519_dalek::{Signer, SigningKey};
+use chain::{CONTEXT_HEADERS, HEADER_BYTES, verify_header_chain};
+use common::{signed, trusted_keys, window_counts};
+use contracts::{Caveat, Check, Checkpoint, Reason, Status, Trust};
 use noid_chain::consensus::difficulty::next_target;
+use noid_chain::consensus::expected_child_log_slots;
 use noid_chain::consensus::header::asert_anchor_height;
 use noid_chain::consensus::params::{
-    block_time_at_height, GENESIS_TARGET, MAINNET_V2_1_ACTIVATION_HEIGHT, MAINNET_V2_ACTIVATION_HEIGHT,
+    GENESIS_TARGET, MAINNET_V2_1_ACTIVATION_HEIGHT, MAINNET_V2_ACTIVATION_HEIGHT, block_time_at_height,
 };
 use noid_chain::consensus::pow::search_pow;
-use noid_chain::consensus::{expected_child_log_slots, finalized_expansion_window};
-use noid_chain::{block_id, BlockHeader};
+use noid_chain::{BlockHeader, block_id};
 use noid_poseidon2b::primitives::Address;
 
 /// Position of the checkpoint block: exactly as much context as the rules need.
 const ANCHOR: usize = CONTEXT_HEADERS as usize - 1;
 const LOG_SLOTS: u32 = 24;
-
-fn key() -> SigningKey {
-    SigningKey::from_bytes(&[1; 32])
-}
-
-fn signed(entries: &[(u64, [u8; 32])]) -> Checkpoint {
-    let mut checkpoint = Checkpoint {
-        publisher: "test".into(),
-        published_at: 1_798_761_600,
-        entries: entries.iter().map(|&(height, hash)| CheckpointEntry { height, hash: Hash32(hash) }).collect(),
-        signature: String::new(),
-    };
-    let message = checkpoint::signed_bytes(&checkpoint).expect("a well formed checkpoint");
-    checkpoint.signature = hex::encode(key().sign(&message).to_bytes());
-    checkpoint
-}
 
 fn entry(header: &BlockHeader) -> (u64, [u8; 32]) {
     (header.height, block_id(header))
@@ -92,9 +78,7 @@ fn child_at(chain: &[BlockHeader], timestamp: u64) -> BlockHeader {
         parent.timestamp,
         next.timestamp,
     );
-    let counts: Vec<u64> = finalized_expansion_window(parent.height)
-        .map(|(start, end)| (start..=end).map(|height| at(height).active_slot_count).collect())
-        .unwrap_or_default();
+    let counts = window_counts(parent.height, at);
     next.log_slots = expected_child_log_slots(parent.height, parent.log_slots, &counts);
     next
 }
@@ -150,7 +134,7 @@ fn raw(chain: &[BlockHeader]) -> Vec<u8> {
 }
 
 fn run(checkpoint: &Checkpoint, bytes: &[u8]) -> (Status, Option<Reason>, usize) {
-    let (verdict, blocks) = verify_header_chain(checkpoint, &[key().verifying_key().to_bytes()], bytes);
+    let (verdict, blocks) = verify_header_chain(checkpoint, &trusted_keys(), bytes);
     assert_eq!(verdict.facts, verdict.block);
     (verdict.status, verdict.reason, blocks.len())
 }
@@ -176,7 +160,7 @@ fn changed(index: usize, mine_again: bool, change: impl FnOnce(&mut BlockHeader)
 fn a_correct_chain_is_verified_with_every_block() {
     let chain = usual();
     let checkpoint = signed(&[entry(&chain[ANCHOR])]);
-    let keys = [key().verifying_key().to_bytes()];
+    let keys = trusted_keys();
     let (verdict, blocks) = verify_header_chain(&checkpoint, &keys, &raw(chain));
 
     let tip = chain.last().expect("a tip");
@@ -206,7 +190,7 @@ fn a_correct_chain_is_verified_with_every_block() {
 fn a_range_that_ends_at_the_checkpoint_needs_only_links() {
     let chain = &usual()[ANCHOR - 2..=ANCHOR];
     let checkpoint = signed(&[entry(&chain[2])]);
-    let (verdict, blocks) = verify_header_chain(&checkpoint, &[key().verifying_key().to_bytes()], &raw(chain));
+    let (verdict, blocks) = verify_header_chain(&checkpoint, &trusted_keys(), &raw(chain));
 
     assert_eq!(verdict.status, Status::Verified);
     assert_eq!(verdict.checked, [Check::CheckpointSignature, Check::HeaderLinks]);
