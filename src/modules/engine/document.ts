@@ -20,11 +20,14 @@ function headerRange(checkpoint: Checkpoint, height: bigint, tip: bigint): { fro
   return { from: to === entry ? height : min(height, contextStart(entry)), to };
 }
 
-/** `verify` checks the receipt by itself when it gets no block. */
+/** Checks the receipt by itself when it gets no block. */
+type Verify<T> = (core: Core, at?: BlockAt) => Verdict<T>;
+
+/** Throws `RelayFailure` when the server fails before the block of the receipt is looked up. */
 export async function checkReceipt<T extends { claimedHeight: bigint }>(
   fetch: Fetch,
   core: () => Promise<Core>,
-  verify: (core: Core, at?: BlockAt) => Verdict<T>,
+  verify: Verify<T>,
 ): Promise<{ verdict: Verdict<T>; trust: Trust | null }> {
   const alone = { verdict: verify(await core()), trust: null };
   if (alone.verdict.status !== 'well_formed' || !alone.verdict.facts) return alone;
@@ -45,6 +48,20 @@ export async function checkReceipt<T extends { claimedHeight: bigint }>(
     return { verdict: verify(loaded, { chain, height }), trust };
   } finally {
     forget(loaded, chain);
+  }
+}
+
+/** The same check for a reader: when the server failed, the receipt is still judged by itself. */
+async function readReceipt<T extends { claimedHeight: bigint }>(
+  fetch: Fetch,
+  core: () => Promise<Core>,
+  verify: Verify<T>,
+): Promise<{ verdict: Verdict<T>; trust: Trust | null }> {
+  try {
+    return await checkReceipt(fetch, core, verify);
+  } catch (error) {
+    if (error instanceof RelayFailure) return { verdict: verify(await core()), trust: null };
+    throw error;
   }
 }
 
@@ -74,9 +91,9 @@ export async function checkDocument(
   const kind = loaded.detectDocument(file);
   switch (kind) {
     case 'payment_receipt':
-      return { kind, ...(await checkReceipt(fetch, core, (module, at) => module.verifyPaymentReceipt(file, at))) };
+      return { kind, ...(await readReceipt(fetch, core, (module, at) => module.verifyPaymentReceipt(file, at))) };
     case 'contract_receipt':
-      return { kind, ...(await checkReceipt(fetch, core, (module, at) => module.verifyContractReceipt(file, at))) };
+      return { kind, ...(await readReceipt(fetch, core, (module, at) => module.verifyContractReceipt(file, at))) };
     case 'contract': {
       const verdict = loaded.decodeContract(file);
       const address = verdict.status === 'well_formed' ? verdict.facts?.address : undefined;

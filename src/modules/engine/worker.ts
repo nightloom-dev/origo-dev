@@ -20,3 +20,6 @@ self.onmessage = async ({ data }: MessageEvent<Call>) => {
   const args = data.method === 'checkTip' ? [onStage] : data.args;
   send({ id: data.id, outcome: await method(...args) });
 };
+
+// Load the core now: a file may be opened after the network is gone. A failure is an outcome, and the next call tries again.
+void engine.ready();
