@@ -12,7 +12,7 @@ A commit there has the files of main without the private ones (lhlib.PRIVATE, [p
 goes straight to main). --tag also
 makes a GitHub release. What is published is kept in refs/longhaul/* of this repository.
 --at <commit> releases main as it was at that merge: slices that piled up go out one by one, the oldest first. The date of
-a public commit is the date of its state in main.
+a public commit is the date of its state in main. A slice from before README.md was written goes out without the stub.
 Safe to repeat: a run cut short starts again or, already published, goes on from --tag.
 
 Refuses if there is nothing new, if more than SLICE_MAX merges would become one commit (--whole — no earlier merge can be
@@ -145,9 +145,12 @@ def main(argv):
     if run(["git", "diff", "--quiet", "origin/main", "--", "scripts", ".longhaul/verify.toml"])[0] != 0:  # what is private is there
         die("этот клон отличается от main в scripts/ или .longhaul/verify.toml: `git checkout main && git pull` и повтори")
     new = public_tree(dev)
-    readme = git("show", f"{new}:README.md")
-    if not readme or STUB in readme:
-        die("README.md ещё заготовка — это первое, что видят; допиши его" + later)
+    stub = lambda c: STUB in (git("show", f"{c}:README.md") or STUB)  # noqa: E731
+    if stub("origin/main" if at else new):
+        die("README.md ещё заготовка — это первое, что видят; допиши его" + (", потом выйдут и старые куски" if at else ""))
+    if stub(new):
+        new = subprocess.run(["git", "mktree"], cwd=ROOT, text=True, check=True, capture_output=True, input="".join(
+            f"{x}\n" for x in git("ls-tree", "--full-tree", new).splitlines() if not x.endswith("\tREADME.md"))).stdout.strip()
     bad, russian = leaks(new)
     if bad:
         die("в публичные файлы попали следы внутренней кухни — убери их задачей воркеру (это не следы — регэксп в "
