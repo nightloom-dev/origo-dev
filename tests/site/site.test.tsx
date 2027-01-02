@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync, readdirSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AddressResult, DocumentResult, Engine, FailureCode, Outcome, Status, TipResult } from '../../src/contracts';
 import { ReceiptsScreen } from '../../src/modules/docscreens';
 import { Site } from '../../src/modules/site';
+import { sideOf, type Word } from '../../src/modules/site/route';
 import { stubResizeObserver } from '../../src/ui/testing';
 
 const ADDRESS = `o1${'q'.repeat(58)}`;
@@ -433,21 +435,19 @@ describe('routes', () => {
     expect(screen.getByRole('link', { name: 'Lie lab' }).getAttribute('aria-current')).toBeNull();
   });
 
-  test.each([[false, 1], [true, 0]])('another screen comes with a transition (less motion: %s)', async (matches, times) => {
-    vi.stubGlobal('matchMedia', () => ({ matches }));
-    const start = vi.fn((change: () => void) => {
-      change();
-      return { ready: Promise.reject(new Error('skipped')) };
-    });
-    Object.assign(document, { startViewTransition: start });
-    try {
-      open();
-      await go('#lab');
-      await heading('Lie lab');
-      expect(start).toHaveBeenCalledTimes(times);
-    } finally {
-      Reflect.deleteProperty(document, 'startViewTransition');
-    }
+  test.each<[Word, Word, 1 | -1]>([
+    ['check', 'portfolio', 1], ['portfolio', 'check', -1],
+    ['portfolio', 'receipts', 1], ['receipts', 'lab', 1], ['developers', 'lab', -1],
+    ['developers', 'address', 1], ['address', 'developers', -1], ['proof', 'check', -1],
+    ['lab', 'vaults', 1], ['developers', 'vaults', 1],
+  ])('the way from %s to %s has the side %i', (from, to, side) => {
+    expect(sideOf(from, to)).toBe(side);
+  });
+
+  test('no screen is changed by a transition of the browser', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((name) => /\.(tsx?|css|html)$/.test(name));
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((name) => /startViewTransition|view-transition/.test(readFileSync(`src/${name}`, 'utf8')))).toEqual([]);
   });
 });
 

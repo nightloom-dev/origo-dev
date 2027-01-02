@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { DROP, LEAVE, MERGE, QUICK, STAGE, SWELL, calm, clamp, curve, mix, part, pause, play, stop } from './motion';
+import { DROP, LEAVE, MERGE, QUICK, STAGE, SWELL, calm, clamp, curve, due, mix, move, part, pause, play, stop } from './motion';
 
 let reduced = false;
 
@@ -115,11 +115,74 @@ describe('play', () => {
 
   test('a change of the setting counts for the next motion', () => {
     const draw = vi.fn();
-    void play({}, 560, draw);
+    const key = {};
+    void play(key, 560, draw);
     expect(draw).not.toHaveBeenCalled();
     reduced = true;
     void play({}, 560, draw);
     expect(draw.mock.calls).toEqual([[1]]);
+    stop(key);                                             // the common frame must not wait for it in the next test
+  });
+});
+
+describe('the common frame', () => {
+  test('moves everything in one frame until each has come to its end', async () => {
+    const ends = [vi.fn(), vi.fn()] as const;
+    let left = 3;
+    move({}, () => --left > 0, ends[0]);
+    move({}, () => false, ends[1]);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(16);
+    expect(ends[1].mock.calls).toEqual([[true]]);
+    expect(ends[0]).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ends[0].mock.calls).toEqual([[true]]);
+    expect(left).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('prints once what several motions have changed, and at once outside of a frame', async () => {
+    const it = { print: vi.fn() };
+    due(it);
+    expect(it.print).toHaveBeenCalledTimes(1);
+    const seen: number[] = [];
+    for (const key of [{}, {}]) {
+      move(key, () => {
+        due(it);
+        seen.push(it.print.mock.calls.length);
+        return false;
+      });
+    }
+    await vi.advanceTimersByTimeAsync(16);
+    expect(seen).toEqual([1, 1]);
+    expect(it.print).toHaveBeenCalledTimes(2);
+  });
+
+  test('an error in one motion is reported and does not stop the others', async () => {
+    const report = vi.fn();
+    vi.stubGlobal('reportError', report);
+    const error = new Error('broken');
+    const broken = play({}, 160, () => { throw error; });
+    const print = vi.fn();
+    const whole = play({}, 160, () => due({ print: () => { throw error; } }));
+    const other = play({}, 160, () => due({ print }));
+    await vi.advanceTimersByTimeAsync(300);
+    await expect(broken).resolves.toBe(false);
+    await expect(whole).resolves.toBe(true);
+    await expect(other).resolves.toBe(true);
+    expect(report).toHaveBeenCalledWith(error);
+    expect(print.mock.calls.length).toBeGreaterThan(5);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('a motion stopped by another one in the same frame does not move any more', async () => {
+    const key = {};
+    const step = vi.fn(() => true);
+    move({}, () => { stop(key); return false; });
+    move(key, step);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(step).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

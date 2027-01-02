@@ -4,7 +4,7 @@ import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-l
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ProofAction, Sheet, type SheetProps } from '.';
 import { ExamplePage, STATES, type State } from './sheet.example';
-import { stubResizeObserver, watching } from './testing';
+import { stubResizeObserver, tidy, watching } from './testing';
 
 const root = document.documentElement;
 
@@ -20,13 +20,7 @@ beforeEach(() => {
   root.style.setProperty('--m', '32px');
 });
 
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  root.removeAttribute('style');
-});
+afterEach(tidy);
 
 const wait = (ms = 3000) => act(() => vi.advanceTimersByTimeAsync(ms));
 const find = (selector: string) => {

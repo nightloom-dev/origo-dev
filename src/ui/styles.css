@@ -54,7 +54,7 @@ button { text-align: left; }
 
 /* ---------------------------------------------------------------- header */
 
-header { position: sticky; top: -24px; z-index: 4; padding-top: var(--top); background: var(--paper); view-transition-name: header; }
+header { position: sticky; top: -24px; z-index: 4; padding-top: var(--top); background: var(--paper); }
 .line { position: relative; height: 104px; display: flex; align-items: center; padding: 0 var(--m) 0 calc(var(--m) + 122px); white-space: nowrap; }
 .mark { position: absolute; left: var(--m); top: 28px; height: 48px; width: 110px; color: var(--both); }
 .mark svg { position: absolute; left: 0; top: 1.3px; width: 86.03px; height: 49.67px; isolation: isolate; fill: var(--both); overflow: visible; }
@@ -94,6 +94,8 @@ nav a::after, .act::after, .choice button::after { content: ''; position: absolu
 .sheet:has(.captions) > .note { padding-left: calc(var(--col) + var(--m)); }
 .fresh { animation: ink 220ms cubic-bezier(.45, 0, .2, 1); }
 @keyframes ink { from { font-weight: 100; } }
+.late { animation-delay: 100ms; animation-duration: 200ms; animation-fill-mode: backwards; }     /* after the number that was there */
+.fresh.long { animation: none; }                           /* its words would go from line to line while they get heavier */
 
 /* The room of the number stays as high as it was. Only what is drawn gets lower, so the table always follows it. */
 .hold { position: sticky; top: var(--stuck); z-index: 3; height: var(--h, 260px); margin-top: 30px; pointer-events: none; }
@@ -101,7 +103,9 @@ nav a::after, .act::after, .choice button::after { content: ''; position: absolu
 .face:disabled { cursor: default; }
 .face:focus-visible { outline-offset: -2px; }
 .big { position: relative; display: block; width: 100%; height: 100%; }
-.big svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; pointer-events: none; }
+.big svg, .leaving svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; pointer-events: none; }
+/* The number of the last screen goes, and this one has none. */
+.leaving { position: fixed; left: 0; right: 0; z-index: 3; background: var(--paper); box-shadow: 0 16px 0 var(--paper); pointer-events: none; overflow: clip; }
 
 .facts { display: grid; grid-template-columns: repeat(5, var(--col)); padding-top: 32px; }
 .facts > div { padding-left: var(--m); }
@@ -185,17 +189,6 @@ thead, tbody { display: block; }
 
 .alone .sheet:not(.own) [data-ink=server] .small, .alone .sheet:not(.own) [data-ink=server]:not(tr) { visibility: hidden; }
 
-/* ---------------------------------------------------------------- another screen covers the old one from the left */
-
-::view-transition-group(root) { animation-duration: 0s; }
-::view-transition-image-pair(root) { isolation: auto; }
-::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-new(root) { animation: cover 300ms cubic-bezier(.65, 0, .25, 1) both; mix-blend-mode: normal; }
-::view-transition-group(header) { animation-duration: 0s; }
-::view-transition-old(header) { display: none; }
-::view-transition-new(header) { animation: none; }
-@keyframes cover { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-
 /* ---------------------------------------------------------------- less room: a small window, a tablet */
 
 @media (max-width: 1359px) {
@@ -245,7 +238,7 @@ thead, tbody { display: block; }
   .line { height: 72px; padding: 0 var(--m) 0 calc(var(--m) + 116px); }
   .mark { top: 12px; }
   .search { flex: 1; }
-  nav { position: fixed; inset: auto 0 0; z-index: 4; justify-content: space-between; gap: 0; height: var(--menu); margin: 0; padding: 0 var(--m) env(safe-area-inset-bottom); background: var(--paper); font-size: clamp(13px, 3.9vw, 16px); view-transition-name: menu; }
+  nav { position: fixed; inset: auto 0 0; z-index: 4; justify-content: space-between; gap: 0; height: var(--menu); margin: 0; padding: 0 var(--m) env(safe-area-inset-bottom); background: var(--paper); font-size: clamp(13px, 3.9vw, 16px); }
   body:has(input:focus) nav { visibility: hidden; }        /* the keyboard is there instead */
 
   .sheet { padding-bottom: calc(var(--menu) + 48px); }

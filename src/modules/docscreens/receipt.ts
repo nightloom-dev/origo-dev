@@ -71,6 +71,7 @@ function paymentView(verdict: Verdict<PaymentFacts>, facts: PaymentFacts, trust:
       nodes,
     ],
     proof: {
+      source: 'The receipt says',
       sent: [
         line('Transaction', shortRoot(facts.txId)),
         ...facts.from.map((from) => line('Paid from', from)),

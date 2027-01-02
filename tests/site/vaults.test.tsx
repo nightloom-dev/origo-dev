@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Checked, Held, Seen } from '../../src/modules/site/seen';
 import { VaultsScreen, type VaultsData } from '../../src/modules/site/vaults';
-import { stubResizeObserver } from '../../src/ui/testing';
+import { stubResizeObserver, watchSides } from '../../src/ui/testing';
 
 const NOID = 1_000_000n;
 const VERIFIED: Checked = { status: 'verified', reason: null };
@@ -89,6 +89,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -118,6 +119,36 @@ describe('everything is proven', () => {
     expect(statements()[0]).toBe(sentence);
     expect(choose(name).getAttribute('aria-pressed')).toBe('true');
   });
+});
+
+test('another tab brings its number from its own side', async () => {
+  const user = open('funds');
+  const sides = watchSides();
+  await user.click(screen.getByRole('button', { name: 'Exchange' }));
+  await screen.findByRole('rowheader', { name: WHOLE.exchange });
+  expect(sides).toEqual([1]);
+  await user.click(screen.getByRole('button', { name: 'Funds' }));
+  await screen.findByRole('rowheader', { name: WHOLE.funds });
+  expect(sides).toEqual([1, -1]);
+});
+
+test('a number that is waited for comes from the side of its tab too', async () => {
+  const data = dataWith();
+  const late: VaultsData = { ...data, funds: { seen: SEEN, answer: null }, pools: { seen: SEEN, answer: null } };
+  window.history.replaceState(null, '', '/app/#vaults-exchange');
+  const { rerender } = render(<Shell data={late} />);
+  const user = userEvent.setup();
+  const sides = watchSides();
+  await user.click(screen.getByRole('button', { name: 'Funds' }));
+  await screen.findByText(/what the funds keep/);
+  rerender(<Shell data={{ ...late, funds: data.funds }} />);
+  screen.getByRole('rowheader', { name: WHOLE.funds });
+  expect(sides).toEqual([-1, -1]);                         // the old number goes, and the new one comes
+  await user.click(screen.getByRole('button', { name: 'Pools' }));
+  await screen.findByText(/who finds the blocks/);
+  rerender(<Shell data={data} />);
+  screen.getByRole('rowheader', { name: WHOLE.pools });
+  expect(sides).toEqual([-1, -1, 1, 1]);
 });
 
 describe('not everything is proven', () => {

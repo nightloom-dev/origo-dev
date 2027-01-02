@@ -57,6 +57,7 @@ function callView(verdict: Verdict<ContractReceiptFacts>, { txId, claimedHeight,
       { name: 'Proof inside the file', ...(verdict.checked.includes('recursive_proof') ? { text: 'holds', ink } : { text: null }) },
     ],
     proof: {
+      source: 'The receipt says',
       sent: [
         line('Transaction', shortRoot(txId)), line('Contract', before.address),
         line('After the call', !after ? 'closed' : after.address === before.address ? 'the same address' : after.address),

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Lie, LieResult, Outcome } from '../../contracts';
 import {
-  Action, Choice, Field, ProofAction, SECRET_TEXT, Sheet, formatCount, formatMany, formatTook, readInput, useNow, type ScreenProps, type SheetRow,
+  Action, Choice, Field, ProofAction, SECRET_TEXT, Sheet, formatCount, formatMany, formatTook, readInput, useNow, type NumberHandle, type ScreenProps, type SheetRow,
 } from '../../ui';
 import { calm } from '../../ui/motion';
 import type { Live } from './chain';
@@ -19,6 +19,9 @@ const AGREE_MS = 520;
 const MAX_FILE = 1024 * 1024;
 
 type Things = { address: string; receipt: Uint8Array | null; contract: Uint8Array | null };
+
+/** The lies as they stand on the page. The number of the reader comes after them. */
+const ORDER: readonly (LieId | 'own')[] = [...LIE_IDS, 'own'];
 
 const isLie = (arg: string): arg is LieId => Object.hasOwn(LIES, arg);
 
@@ -53,6 +56,9 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
   const [answer, setAnswer] = useState<{ outcome: Outcome<LieResult>; known: bigint } | null>(null);
   const [told, setTold] = useState(false);
   const now = useNow();
+  const number = useRef<NumberHandle>(null);
+  /** The number goes away at once and the next one comes with the answer, both from this side. */
+  const side = useRef<NumberHandle['side']>(1);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -64,7 +70,10 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
   const lie = lieOf(id, things, claim);
   const own = claim !== null;
 
-  const start = () => {
+  const at = own ? 'own' : id;
+  const start = (next: LieId | 'own' = at) => {
+    side.current = ORDER.indexOf(next) < ORDER.indexOf(at) ? -1 : 1;
+    if (number.current) number.current.side = side.current;
     setAnswer(null);
     setTold(false);
     setTurn((last) => last + 1);
@@ -75,7 +84,9 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
     let current = true;
     const known = latest.current;
     void engine.playLie(now).then((outcome) => {
-      if (current) setAnswer({ outcome, known });
+      if (!current) return;
+      if (number.current) number.current.side = side.current;
+      setAnswer({ outcome, known });
     });
     return () => {
       current = false;
@@ -107,7 +118,7 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
     setClaim(null);
     turnTo(next);
     setGiving(false);
-    start();
+    start(next);
   };
   const type = (text: string) => {
     const number = /^\d{0,7}(\.\d{0,6})?/.exec(text.replace(/[^\d.]/g, ''))?.[0] ?? '';
@@ -117,7 +128,7 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
       const [noid = '', fraction = ''] = number.split('.');
       turnTo('inflated-balance');
       setClaim(BigInt(noid || '0') * MICRO + BigInt(fraction.padEnd(6, '0')));
-      start();
+      start('own');
     }, TYPED_MS);
   };
   const give = (more: Partial<Things>) => {
@@ -140,7 +151,7 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
     <>
       <h1 className="sr">Lie lab</h1>
       <Sheet
-        tall={.36} {...view} big={big}
+        tall={.36} {...view} big={big} numberRef={number}
         captions={<><i /><Choice name="How to lie" options={LIE_IDS.map((value) => ({ value, label: LIES[value].label }))} value={id} pick={pick} /></>}
         extra={needs && (giving || stuck) && <GiveForm key={needs} need={needs} give={give} focus={giving} />}
         groups={[
@@ -155,7 +166,7 @@ export function LabScreen({ engine, tip, arg, store, live }: ScreenProps & { liv
                   <p role="status" data-ink="device">{cleared && SECRET_TEXT}</p>
                 </form>
                 {needs && lie && !stuck && <Action id="another" label={`Take another ${needs}`} run={() => setGiving(!giving)} />}
-                {lie && <Action id="again" label="Play it again" run={start} />}
+                {lie && <Action id="again" label="Play it again" run={() => start()} />}
                 <ProofAction />
               </div>
             ),

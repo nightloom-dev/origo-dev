@@ -45,11 +45,12 @@ export function crossPage({ poster, covered }: Steps): Plate {
     x = to;
     plate.style.clipPath = `inset(0 0 0 ${x.toFixed(1)}px)`;
   };
-  const slide = (stage: number, draw = () => {}) => {
+  // Printed anew all the way: the number under it may still be moving.
+  const slide = (stage: number) => {
     const from = x;
     const to = W * (1 - stage / TIP_STAGES.length);
     return play(plate, 280, (t) => {
-      draw();
+      print();
       at(mix(from, to, STAGE(t)));
     });
   };
@@ -85,7 +86,7 @@ export function crossPage({ poster, covered }: Steps): Plate {
     },
     async finish() {
       if (gone) return;
-      await slide(TIP_STAGES.length, print); // the number came with the answer and is still being drawn
+      await slide(TIP_STAGES.length);
       if (gone) return;
       covered();
       await pause(90);

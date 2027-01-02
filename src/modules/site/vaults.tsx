@@ -1,10 +1,10 @@
 // Public money: what the funds keep locked, what lies on the exchange, who finds the blocks, and whether the votes are real.
 //
 // There is no source for any of it yet, so nothing leads here: the data comes only from outside, and the word is in `HIDDEN`.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Outcome } from '../../contracts';
-import { Choice, ProofAction, Sheet, useNow, type SheetProps } from '../../ui';
+import { Choice, ProofAction, Sheet, useNow, type NumberHandle, type SheetProps } from '../../ui';
 import { FAILURE_TEXT } from './failure';
 import type { Seen } from './seen';
 import { exchange, FIRST_DEPOSITS, type ExchangeData } from './vaults/exchange';
@@ -43,8 +43,18 @@ export function VaultsScreen({ arg, data }: { arg: string; data: VaultsData }) {
   const now = useNow();
   const tabs = TABS.filter(({ value }) => data[value]);
   const tab = tabs.find(({ value }) => value === arg) ?? tabs[0];
-  const [picked, pick] = useState({ tab: '', id: '', every: false });
+  const number = useRef<NumberHandle>(null);
+  /** Where the number of the picked tab comes from, until its answer is here. */
+  const side = useRef<NumberHandle['side']>(1);
+  const asked = tab !== undefined && !data[tab.value]?.answer;
+  useEffect(() => {
+    // The empty number of a tab that waits has used the side up, and the number itself has to come from there too.
+    if (!asked) side.current = 1;
+    else if (number.current) number.current.side = side.current;
+  }, [tab?.value, asked]);
+  const [picked, pick] = useState({ tab: tab?.value, id: '', every: false });
   // Another tab is not another screen: the same sheet goes on, but what was chosen in the old table means nothing in the new one.
+  if (picked.tab !== tab?.value) pick({ tab: tab?.value, id: '', every: false });
   const { id, every } = picked.tab === tab?.value ? picked : { id: '', every: false };
   if (!tab) return <Sheet said={'Nobody keeps\nthese lists for us.'} saidInk="grey" found={'There is nothing\nto check.'} />;
 
@@ -53,7 +63,9 @@ export function VaultsScreen({ arg, data }: { arg: string; data: VaultsData }) {
     document.getElementById(`row-deposit-${FIRST_DEPOSITS}`)?.focus(); // the button is gone, so the focus goes to the first new row
   };
   const go = (value: Tab) => {
-    pick({ tab: '', id: '', every: false });
+    const at = (one: Tab) => tabs.findIndex((other) => other.value === one);
+    side.current = at(value) < at(tab.value) ? -1 : 1;
+    if (number.current) number.current.side = side.current;
     window.location.hash = value === 'funds' ? '#vaults' : `#vaults-${value}`;
   };
   const part = partOf(tab.value, data, now, every ? undefined : showAll);
@@ -71,7 +83,7 @@ export function VaultsScreen({ arg, data }: { arg: string; data: VaultsData }) {
   return (
     <>
       <h1 className="sr">Vaults</h1>
-      <Sheet tall={.28} {...shown} chosen={chosen} choose={(next) => pick({ tab: tab.value, id: next, every })} />
+      <Sheet tall={.28} {...shown} numberRef={number} chosen={chosen} choose={(next) => pick({ tab: tab.value, id: next, every })} />
     </>
   );
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { BlockRef, Engine, FailureCode, Lie, LieChange, LieResult, Outcome, Reason, TipResult, Trust, Verdict } from '../../src/contracts';
 import { Site } from '../../src/modules/site';
 import { createStore } from '../../src/ui';
-import { stubResizeObserver } from '../../src/ui/testing';
+import { stubResizeObserver, watchSides } from '../../src/ui/testing';
 
 const NOW = 1_798_761_600;
 const ADDRESS = `o1${'q'.repeat(58)}`;
@@ -123,6 +123,25 @@ describe('the verdict of the engine', () => {
     await act(async () => answer(LIE));
     await pass(1000);
     expect(found()).toMatch(/only 1 250/);
+  });
+});
+
+describe('the number comes from the side where the lie stands', () => {
+  test('also when the answer takes its time', async () => {
+    keepFiles();
+    await open((lie) => (lie.kind === 'inflated_balance' ? LIE : played({ what: 'payment', said: 70_000_000n, real: 7_000_000n }, verdict('rejected', 'summary_mismatch'))));
+    const sides = watchSides();
+    const after = async (act: () => Promise<void>) => {
+      sides.length = 0;
+      await act();
+      await pass(1000);
+      return [...new Set(sides)];
+    };
+    expect(await after(() => press('Forged receipt'))).toEqual([1]);
+    expect(await after(() => press('Inflated balance'))).toEqual([-1]);
+    expect(await after(() => say('99'))).toEqual([1]);
+    expect(await after(() => press('Forged receipt'))).toEqual([-1]);
+    expect(await after(() => press('Play it again'))).toEqual([1]);
   });
 });
 
