@@ -8,9 +8,9 @@ Check Parano1d coins, receipts and contracts on your own device, without trustin
 > and it finds the contract in a voting recovery file. The page runs it in the browser, and the read-only relay and the
 > JavaScript package (not on npm yet) are in this repository.
 >
-> **Not yet:** nothing on the site can come out as verified. The chain is checked from a signed checkpoint, and both the
-> publisher's key in the verifier and the signed file are still missing. Until they are here, the page can say
-> that a contract file is well formed or that a receipt is forged, but it cannot confirm a coin or a payment.
+> **Not yet:** nothing on the site can come out as verified. The chain is checked from a signed checkpoint: the verifier has
+> the publisher's key, but the signed file is still missing. Until it is here, the page can say that a contract file is well
+> formed or that a receipt is forged, but it cannot confirm a coin or a payment.
 
 ## Why
 

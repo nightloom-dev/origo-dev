@@ -5,8 +5,11 @@ use contracts::{Checkpoint, Reason, SlotProof, Verdict, VerifiedBlock};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-/// Keys that may sign a checkpoint. Empty until the publisher creates one.
-const CHECKPOINT_KEYS: &[[u8; 32]] = &[];
+/// Public keys that may sign a checkpoint: the publisher's, whose secret half only the publisher holds.
+const CHECKPOINT_KEYS: &[[u8; 32]] = &[[
+    0xea, 0xdb, 0x75, 0x88, 0xf2, 0x27, 0x7b, 0x6d, 0xfe, 0xee, 0xfb, 0x25, 0xa0, 0xfc, 0x6f, 0xdc,
+    0x9d, 0x5d, 0x9a, 0xf5, 0xa1, 0x90, 0xfe, 0x62, 0x93, 0x2f, 0x3a, 0x7d, 0xa2, 0xce, 0x72, 0x4e,
+]];
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -113,12 +116,38 @@ fn parse(request: &[u8]) -> Result<(Request, &[u8]), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use contracts::{CheckpointEntry, Hash32};
+    use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 
     fn call(json: &str, binary: &[u8]) -> Value {
         let mut request = (json.len() as u32).to_le_bytes().to_vec();
         request.extend_from_slice(json.as_bytes());
         request.extend_from_slice(binary);
         serde_json::from_str(&Session::default().call(&request)).unwrap()
+    }
+
+    #[test]
+    fn the_trusted_key_is_a_usable_ed25519_point() {
+        let [key] = CHECKPOINT_KEYS else { panic!("one publisher, one key") };
+        let key = VerifyingKey::from_bytes(key).expect("a point of the curve");
+        assert!(!key.is_weak());
+    }
+
+    #[test]
+    fn a_checkpoint_signed_by_another_key_is_rejected() {
+        let mut checkpoint = Checkpoint {
+            publisher: "nightloom".into(),
+            published_at: 1_798_761_600,
+            entries: vec![CheckpointEntry { height: 300_000, hash: Hash32([1; 32]) }],
+            signature: String::new(),
+        };
+        let message = chain::checkpoint::signed_bytes(&checkpoint).expect("a well formed checkpoint");
+        checkpoint.signature = hex::encode(SigningKey::from_bytes(&[2; 32]).sign(&message).to_bytes());
+
+        let request = json!({ "op": "verify_header_chain", "checkpoint": checkpoint });
+        let answer = call(&request.to_string(), &[0; chain::HEADER_BYTES]);
+        assert_eq!(answer["verdict"]["status"], "rejected");
+        assert_eq!(answer["verdict"]["reason"], "checkpoint_signature");
     }
 
     #[test]
