@@ -71,6 +71,9 @@ def get(relay, path):
             with urllib.request.urlopen(relay + path, timeout=300) as response:
                 return response.read()
         except urllib.error.HTTPError as error:
+            # Only the tip is asked for by its hash, and a block that replaced it may leave that hash unknown.
+            if error.code == 404 and path.startswith("/v1/headers/"):
+                raise Moved
             if error.code not in (429, 503) or retry == 3:
                 sys.exit(f"record: the relay answered HTTP {error.code} to {path}")
             time.sleep(min(int(error.headers.get("Retry-After", 1)), 30))
@@ -167,7 +170,7 @@ def record(relay, folder, count=HEADERS):
     tip, headers, found = snapshot(relay.rstrip("/"), count)
     first = int(tip["height"]) - count + 1
     about = {
-        "recordedAt": int(time.time()),
+        "recordedAt": str(int(time.time())),
         "tip": tip,
         "firstHeight": str(first),
         "addresses": [{"address": name, "coins": len(answer["slots"])} for name, answer in found.items()],

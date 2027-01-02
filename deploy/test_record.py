@@ -20,7 +20,7 @@ OWNED = {record.address(miner): coins for miner, coins in zip(MINERS, COINS)}
 
 class Chain:
     def __init__(self, height):
-        self.headers, self.asked, self.grow = [], [], True
+        self.headers, self.asked, self.grow, self.lose = [], [], True, True
         for _ in range(height + 1):
             self.add()
 
@@ -47,6 +47,10 @@ class Chain:
             start = int(values["from"])
             return b"".join(self.headers[start : start + int(values["count"])])
         if route.startswith("/v1/headers/"):
+            # The first time the tip is replaced before it is asked for by its hash, which is then unknown.
+            if self.lose:
+                self.lose = False
+                return None
             return next(h for i, h in enumerate(self.headers) if self.hash(i).hex() == route.rsplit("/", 1)[1])
         if route.startswith("/v1/owners/"):
             return {"slots": [{"slotIndex": i, "value": BIG} for i in OWNED[route.split("/")[3]]]}
@@ -61,7 +65,7 @@ def serve(chain):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             answer = chain.answer(self.path)
-            self.send_response(200)
+            self.send_response(404 if answer is None else 200)
             self.end_headers()
             self.wfile.write(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
 
@@ -86,9 +90,10 @@ class Recording(unittest.TestCase):
             headers = (folder / "headers.bin").read_bytes()
             files = {path.stem: json.loads(path.read_text()) for path in (folder / "addresses").iterdir()}
 
-        self.assertFalse(chain.grow)
+        self.assertFalse(chain.grow or chain.lose)
         self.assertEqual(about["tip"], chain.tip())
         self.assertEqual(about["firstHeight"], "22")
+        self.assertRegex(about["recordedAt"], r"^[0-9]+$")
         self.assertEqual(headers, b"".join(chain.headers[-COUNT:]))
         self.assertEqual({a["address"]: a["coins"] for a in about["addresses"]}, {k: len(v) for k, v in OWNED.items()})
         self.assertEqual(files.keys(), OWNED.keys())
@@ -97,9 +102,9 @@ class Recording(unittest.TestCase):
             self.assertEqual({p["blockHash"] for p in answer["proofs"]} - {chain.tip()["hash"]}, set())
         # Nine segments do not fit one request.
         self.assertEqual(len(files[record.address(MINERS[0])]["proofs"]), 2)
-        # After the new block only the headers that could have been replaced are asked again.
+        # The attempt that lost its tip kept nothing. After the new block only the headers that could have been replaced are asked again.
         ranges = [path for path in chain.asked if path.startswith("/v1/headers?")]
-        self.assertEqual(ranges, ["/v1/headers?from=21&count=40", "/v1/headers?from=43&count=19"])
+        self.assertEqual(ranges, ["/v1/headers?from=21&count=40"] * 2 + ["/v1/headers?from=43&count=19"])
 
     def test_a_batch_holds_at_most_128_slots(self):
         self.assertEqual([len(batch) for batch in record.batches(range(300))], [128, 128, 44])
