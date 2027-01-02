@@ -35,7 +35,7 @@ export function Say({ className, text, ink }: { className: string; text: string;
     if (!el || shown.current === text) return;
     const first = shown.current === undefined;
     shown.current = text;
-    el.classList.remove('fresh');
+    el.classList.remove('fresh', 'late');
     wrap(el); // it measures, and so the same movement can start again
     if (!first) el.classList.add('fresh');
   }, [text]);
@@ -57,7 +57,7 @@ export function Say({ className, text, ink }: { className: string; text: string;
   }, []);
 
   return (
-    <p ref={place} className={className} data-ink={ink}>
+    <p ref={place} className={className} data-ink={ink} onAnimationEnd={(e) => e.currentTarget.classList.remove('fresh', 'late')}>
       {text.split('\n').map((line, i, all) => (
         <Fragment key={i}>
           {i > 0 && <br />}
@@ -70,7 +70,9 @@ export function Say({ className, text, ink }: { className: string; text: string;
 
 /** A sentence is broken where its writer broke it, as long as every line has room. If not, a phone breaks it itself. */
 export function wrap(el: HTMLElement) {
-  el.classList.remove('long');
+  const fresh = el.classList.contains('fresh');
+  el.classList.remove('long', 'fresh');                    // thin letters would be measured while it takes its ink
   const lines = el.querySelectorAll('br').length + 1;
-  el.classList.toggle('long', el.offsetHeight > (lines + 0.5) * parseFloat(getComputedStyle(el).lineHeight));
+  const long = el.classList.toggle('long', el.offsetHeight > (lines + 0.5) * parseFloat(getComputedStyle(el).lineHeight));
+  if (fresh && !long) el.classList.add('fresh');
 }

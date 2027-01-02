@@ -1,6 +1,8 @@
 // Motion of the site. Things move only when something really happened, and an answer to a press takes 0.3 s at most.
 
 export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+/** To a tenth of a px: a box and what is drawn in it get the same height. */
+export const tenth = (px: number) => Math.round(10 * px) / 10;
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How far t is on its way between two moments. */
 export const part = (t: number, from: number, to: number) => clamp((t - from) / (to - from));

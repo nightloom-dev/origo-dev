@@ -1,13 +1,15 @@
 // Every screen of the app is one sheet: two sentences, one big number, five facts and a table.
 //
 // The number answers the question of the screen. The table says what it is made of, and every row of it is a number too:
-// choose a row, and it takes the big place, while the old one goes back to its row. Nothing opens on top of anything.
+// choose a row, and it presses the old one out of the big place. Nothing opens on top of anything.
 // The number itself opens as well: its two plates come apart, and under each stands what it was made from.
 import { createContext, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Action, Track } from './controls';
-import { clamp, mix } from './motion';
+import { clamp, mix, play, STAGE, stop, tenth } from './motion';
+import { Big } from './num';
 import { BigNumber, type NumberHandle, type NumberWords, SmallNumber } from './number';
+import { arrival, depart, hand, Way } from './passage';
 import { STATUS_TEXT } from './text';
 import { type Ink, Say, Words, wrap } from './words';
 
@@ -92,7 +94,7 @@ export type SheetProps = {
    * fallen, and those that were right lose their black.
    */
   stale?: boolean;
-  /** For `again()`, when the same number is checked once more. */
+  /** For `again()`, when the same number is checked once more, and for `side`, when something else than a row is chosen. */
   numberRef?: RefObject<NumberHandle | null>;
   /** The height of the number as a share of the window. The more there is to read, the lower it is. */
   tall?: number;
@@ -114,6 +116,8 @@ export type SheetProps = {
   chosen?: string;
   /** A row was pressed, the chosen one too. */
   choose?: (id: string) => void;
+  /** The ids in the order they lie on the page, if it is not the order of the rows: the new number comes from that side. */
+  order?: readonly string[];
   /** The reader has it all in hand, so it stays readable without a network. */
   own?: boolean;
 };
@@ -122,7 +126,7 @@ const Proof = createContext<{ can: boolean; open: boolean; prove: (open: boolean
 
 /** The sheet of a screen. A screen hands over data: what stands there now, and which row is chosen. */
 export function Sheet(props: SheetProps) {
-  const { said, found, note = '', noteInk, stale = false, tall = .28, poster = 0, facts = [], widths, captions, proof, extra, groups = [], chosen, choose, own } = props;
+  const { said, found, note = '', noteInk, stale = false, tall = .28, poster = 0, facts = [], widths, captions, proof, extra, groups = [], chosen, choose, order, own } = props;
   const big = stale ? aged(props.big) : props.big;
   const proven = big?.proven ?? false;
   const sheet = useRef<HTMLElement>(null);
@@ -130,7 +134,7 @@ export function Sheet(props: SheetProps) {
   const number = props.numberRef ?? mine;
   const [open, setOpen] = useState(false);
   if (open && !proof) setOpen(false);
-  const { full, narrow } = useFit(sheet, tall, poster, big !== undefined);
+  const { full, narrow } = useFit(sheet, number, tall, poster, big !== undefined);
   const shownProof = useLast(proof);
   const shownExtra = useLast(extra);
 
@@ -140,6 +144,12 @@ export function Sheet(props: SheetProps) {
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
   }, [open]);
+
+  const pick = (id: string) => {
+    const all = order ?? groups.flatMap((g) => (g && g.rows ? g.rows.map((r) => r.id) : []));
+    if (number.current && chosen !== undefined && id !== chosen) number.current.side = all.indexOf(id) < all.indexOf(chosen) ? -1 : 1;
+    choose?.(id);
+  };
 
   return (
     <Proof value={{ can: proof !== undefined, open, prove: setOpen }}>
@@ -165,7 +175,7 @@ export function Sheet(props: SheetProps) {
           {groups.map((g, i) => g && (
             <Fragment key={i}>
               {g.before}
-              {g.rows && <Table {...g} rows={g.rows} stale={stale} chosen={chosen} choose={choose} />}
+              {g.rows && <Table {...g} rows={g.rows} stale={stale} chosen={chosen} choose={pick} />}
               {g.after}
             </Fragment>
           ))}
@@ -198,10 +208,17 @@ function useLast<T>(now: T) {
 
 // ---------------------------------------------------------------- the place of the number
 
+/** Where the number was on the screen before, and e: how far it has come from there. shift: how far it still is from its place. */
+interface Start { big: Big; top: number; height: number; tall: number; shift: number; e: number }
+
 // Scrolling is ordinary here. Only the number gives its height to the table and stays on top as long as it is needed.
-function useFit(sheet: RefObject<HTMLElement | null>, tall: number, poster: number, numbered: boolean) {
+// A number that comes from another screen starts where and as high as it was there.
+function useFit(sheet: RefObject<HTMLElement | null>, number: RefObject<NumberHandle | null>, tall: number, poster: number, numbered: boolean) {
   const [full, setFull] = useState<number>();
   const [narrow, setNarrow] = useState(() => innerWidth < 1400);
+  const way = useContext(Way);
+  const start = useRef<Start>(undefined);
+  const again = useRef(() => {});
 
   useLayoutEffect(() => {
     const el = sheet.current;
@@ -232,8 +249,18 @@ function useFit(sheet: RefObject<HTMLElement | null>, tall: number, poster: numb
       const face = el.querySelector<HTMLElement>('.face'), under = el.querySelector('.facts, .captions');
       if (!face || !under) return;
       const passed = stuck + H - under.getBoundingClientRect().top;
-      face.style.height = `${clamp(H - passed, Math.min(least, H), H)}px`;      // the number sees its new box by itself
+      let now = clamp(H - passed, Math.min(least, H), H);
+      const from = start.current, hold = face.parentElement;
+      if (from && hold) {
+        const { big, e } = from, home = hold.getBoundingClientRect().top - from.shift;      // it changes when the page is scrolled
+        from.shift = tenth(mix(from.top - home, 0, e));
+        hold.style.translate = `0 ${from.shift}px`;
+        now = tenth(mix(from.height, now, e));
+        big.fit(px('--m'), room, now, mix(from.tall, H, e));
+      }
+      face.style.height = `${now}px`;                      // else the number sees its new box by itself
     };
+    again.current = fit;
     fit();
     addEventListener('resize', fit);
     addEventListener('scroll', fit, { passive: true });
@@ -242,6 +269,41 @@ function useFit(sheet: RefObject<HTMLElement | null>, tall: number, poster: numb
       removeEventListener('scroll', fit);
     };
   }, [sheet, tall, poster, numbered, narrow]);
+
+  // After the first fit: everything has its place here and is measured.
+  useLayoutEffect(() => {
+    const el = sheet.current, words = el?.querySelector('.words'), big = number.current;
+    const from = arrival(way, big ?? sheet);
+    if (!el || !words || !from) return;
+    const { side, left } = from;
+    words.querySelectorAll('.statement').forEach((p) => p.classList.add('fresh'));
+    if (!left) return;
+    if (!(big instanceof Big)) {
+      let line = words.nextElementSibling;
+      if (line?.matches('.note:empty')) line = line.nextElementSibling;
+      if (!(line instanceof HTMLElement)) return;
+      const away = depart(el, line, left, side);
+      return () => away(() => hand(way, sheet, left.big, side));
+    }
+    const hold = el.querySelector<HTMLElement>('.hold');
+    if (!hold) return;
+    const now: Start = { big, top: left.top, height: left.height, tall: left.room.tall, shift: start.current?.shift ?? 0, e: 0 };
+    start.current = now;
+    big.held = true;
+    again.current();
+    void play(hold, 280, (t) => {
+      now.e = STAGE(t);
+      again.current();
+      if (t < 1) return;
+      start.current = undefined;
+      big.held = false;
+      hold.style.translate = '';
+    });
+    return () => {
+      stop(hold);
+      big.held = false;
+    };
+  }, []);
 
   useLayoutEffect(() => () => void document.documentElement.style.removeProperty('--w'), []);
   return { full, narrow };

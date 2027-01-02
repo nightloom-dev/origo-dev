@@ -19,6 +19,7 @@ export { useNow } from './now';
 export { BigNumber, SmallNumber, type NumberHandle } from './number';
 export { prepare, savedPage } from './offline';
 export { certificate } from './paper';
+export { Passage } from './passage';
 export { readInput } from './readInput';
 export type { ScreenProps } from './screen';
 export type { SearchHandle } from './search';
