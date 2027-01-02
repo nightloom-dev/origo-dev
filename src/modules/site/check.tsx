@@ -26,12 +26,12 @@ const startsWith = (card: ReactNode): SheetGroup => ({
   ],
 });
 
-/** The newest block, checked from the moment the page opens. */
-export function CheckScreen({ engine, live }: ScreenProps & { live: Live }) {
+/** The newest block, checked from the moment the page opens. `again`: the reader comes back to it. */
+export function CheckScreen({ engine, live, again }: ScreenProps & { live: Live; again: boolean }) {
   const now = useNow();
   // The plate crosses the page once: only when the reader is here from the start of the very first check. Without a network
   // no check starts, so there is nothing for it to show.
-  const [covering, setCovering] = useState(() => live.last === null && live.stage === 0 && live.online && !calm());
+  const [covering, setCovering] = useState(() => !again && live.last === null && live.stage === 0 && live.online && !calm());
   const [poster, setPoster] = useState(covering ? 1 : 0);
   const plate = useRef<Plate>(null);
   const size = useVerifier(engine);

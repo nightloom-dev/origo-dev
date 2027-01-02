@@ -1,8 +1,7 @@
 // The frame around the screens: the header, the last block, dropped files and the way from one screen to another.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { flushSync } from 'react-dom';
 import type { DocumentResult, Engine } from '../../contracts';
-import { Header, base64, createStore, type ScreenProps, type SearchHandle } from '../../ui';
+import { Header, Passage, base64, createStore, type ScreenProps, type SearchHandle } from '../../ui';
 import { AddressScreen } from './address';
 import { createChain, type Live } from './chain';
 import { CheckScreen } from './check';
@@ -10,11 +9,11 @@ import { FAILURE_TEXT } from './failure';
 import { LabScreen } from './lab';
 import { PortfolioScreen } from './portfolio';
 import { ProofScreen, type Opened } from './proof';
-import { nameOf, placeOf, titleOf, type Place, type Word } from './route';
+import { nameOf, placeOf, sideOf, titleOf, type Place, type Word } from './route';
 import { Plain } from './screens';
 import { isVault } from './vaultfile';
 
-const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live }>>> = {
+const SCREENS: Partial<Record<Word, ComponentType<ScreenProps & { live: Live; again: boolean }>>> = {
   check: CheckScreen,
   address: AddressScreen,
   lab: LabScreen,
@@ -24,6 +23,12 @@ const EMPTY_TEXT: Partial<Record<Word, string>> = { contract: 'Choose a file, or
 
 /** The name of the format inside such a file. Only for showing the screen while the check still runs: what it is, the engine says. */
 const FROZEN = 'origo-frozen-proof';
+
+interface View extends Pick<Place, 'at' | 'arg'> {
+  visit: number;
+  side?: 1 | -1;
+  again: boolean;
+}
 
 interface SiteProps {
   engine: Engine;
@@ -43,9 +48,10 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
   const live = useSyncExternalStore(chain.subscribe, chain.live);
   const { said, tip, online } = live;
   // `visit` grows with every way to a screen, so the same address asked for again is checked again.
-  const [{ at, arg, visit }, setView] = useState(() => {
+  // `side` is there only on the way to another screen. `again`: the reader has already been on Check.
+  const [{ at, arg, visit, side, again }, setView] = useState<View>(() => {
     const { at, arg } = placeOf(window.location.hash);
-    return { at, arg, visit: 0 };
+    return { at, arg, visit: 0, again: false };
   });
   // Files live in memory until the page is closed. They never get into its address or the storage by themselves.
   const [receipt, setReceipt] = useState<Uint8Array | null>(null);
@@ -69,15 +75,13 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
     setReading(false);
     const place = placeOf(window.location.hash);
     if (place.at !== 'portfolio') setVault(undefined);
-    const change = () => {
-      setView((last) => ({ at: place.at, arg: place.arg, visit: last.visit + 1 }));
-      // Only on the way to another screen: a new file would take away what else the reader has open on this one.
-      setReceipt((last) => (last === removed.current ? null : last));
-    };
-    if (place.at !== at && 'startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // A transition that is skipped for a newer one is not an error.
-      document.startViewTransition(() => flushSync(change)).ready.catch(() => {});
-    } else change();
+    setView((last) => ({
+      at: place.at, arg: place.arg, visit: last.visit + 1,
+      side: place.at === last.at ? undefined : sideOf(last.at, place.at),
+      again: last.again || last.at === 'check',
+    }));
+    // Only on the way to another screen: a new file would take away what else the reader has open on this one.
+    setReceipt((last) => (last === removed.current ? null : last));
     settle(place);
   });
   const enter = useEffectEvent(() => settle(placeOf(window.location.hash)));
@@ -212,20 +216,22 @@ export function Site({ engine, receipts: Receipts, documents: Document }: SitePr
             Checking…
           </p>
         )}
-        {at === 'receipts' ? (
-          <Receipts key={visit} {...given} file={receipt} hold={setReceipt} />
-        ) : at === 'proof' ? (
-          <ProofScreen opened={frozen} />
-        ) : at === 'portfolio' ? (
-          <PortfolioScreen key={visit} {...given} vault={vault} />
-        ) : Screen ? (
-          <Screen key={visit} {...given} live={live} />
-        ) : (
-          <Plain>
-            <h1 className="statement">{nameOf(at)}</h1>
-            {at === 'contract' && contract ? <Document result={contract} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
-          </Plain>
-        )}
+        <Passage turn={visit} side={side}>
+          {at === 'receipts' ? (
+            <Receipts key={visit} {...given} file={receipt} hold={setReceipt} />
+          ) : at === 'proof' ? (
+            <ProofScreen opened={frozen} />
+          ) : at === 'portfolio' ? (
+            <PortfolioScreen key={visit} {...given} vault={vault} />
+          ) : Screen ? (
+            <Screen key={visit} {...given} live={live} again={again} />
+          ) : (
+            <Plain>
+              <h1 className="statement">{nameOf(at)}</h1>
+              {at === 'contract' && contract ? <Document result={contract} /> : <p>{EMPTY_TEXT[at] ?? 'This screen is not built yet.'}</p>}
+            </Plain>
+          )}
+        </Passage>
       </main>
     </>
   );

@@ -24,7 +24,7 @@ no React there.
 | `Words`, `Action`, `CopyAction`, `Choice`, `Field`, `Track` | words, controls |
 | `Sheet`, `ProofAction` | the sheet of a screen, its proof |
 | `Passage` | the number of the last screen goes on in the next |
-| `Header`, `Mark` | menu with the search; logo |
+| `Header`, `MENU`, `Mark` | menu with the search; its words in order; logo |
 | `readInput` | tells address, file, secret and unknown text apart |
 | `createStore` | watch list, contracts, receipts, only in this browser; drops secrets; `keep` says when the browser is full or a file over 128 KiB; one call deletes all |
 | `HIDDEN` | places without a real source, skipped everywhere |
@@ -106,7 +106,7 @@ A screen is one `Sheet` in its `main` and hands over data: see `sheet.example.ts
 
 `<Passage turn={visit} side={1}>` stands around the screens, each with its own `key`. With a new `turn` and a `side` (1: the new
 screen lies right or below, -1: left or above) the number goes on from where it stood, or leaves if the new screen has none.
-Without a `side` all is there at once. No view transition around it.
+Without a `side` all is there at once.
 
 ### Certificate and saved page
 

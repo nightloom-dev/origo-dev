@@ -26,7 +26,9 @@ src/contracts, src/ui.
 - States of every screen: computing, verified, not verified, forgery, server down, server behind.
 - 375 px and the keyboard always work. Text that looks like a secret is neither sent nor stored. A field for free text gets `onSecret`.
 - Check shows the real stages of `checkTip`. The stages carry no height, so the number is empty until the first answer comes.
-  Its plate (`plate.ts`) crosses the page once, only during the first check, and a wheel or a key removes it.
+  Its plate (`plate.ts`) crosses the page once, only during the first check, and a wheel, a key or another screen removes it for good.
+- The way to another screen is the `Passage` of `src/ui`. Its side follows the logo and the menu (`sideOf` in `route.ts`); a screen
+  without a word there lies behind the last one. The same screen with another address or file is no way: all is there at once.
 - The card for X is offered only while the newest answer is verified. It is a snapshot: a later block does not change it.
 - "From block 0" and "No server was trusted" appear only with `trust.kind = history_step`.
 - A repeated check waits at least 30 s and at least ten times the duration of the last one.

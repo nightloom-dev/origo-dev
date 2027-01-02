@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { TIP_STAGES, type Engine, type FailureCode, type Outcome, type TipResult, type TipStage, type Trust } from '../../src/contracts';
 import { Site } from '../../src/modules/site';
-import { stubResizeObserver } from '../../src/ui/testing';
+import { crossPage } from '../../src/modules/site/plate';
+import { stubResizeObserver, watchSides } from '../../src/ui/testing';
 
 const NOW = 1_798_761_600;
 const CHECKPOINT: Trust = { kind: 'checkpoint', publisher: 'somebody', publishedAt: BigInt(NOW - 86_400), height: 5000n };
@@ -55,6 +56,10 @@ const network = (on: boolean) => {
   return act(async () => void window.dispatchEvent(new Event(on ? 'online' : 'offline')));
 };
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const go = (hash: string) => act(async () => {
+  window.history.replaceState(null, '', hash);
+  window.dispatchEvent(new Event('hashchange'));
+});
 const sheet = () => document.querySelector<HTMLElement>('main .sheet') as HTMLElement;
 const words = (name: string) => sheet().querySelector<HTMLElement>(name);
 const number = () => sheet().querySelector('.hold .sr')?.textContent;
@@ -309,9 +314,32 @@ describe('the plate', () => {
 
     open({ calm: false });
     expect(plate()).not.toBeNull();
-    window.history.replaceState(null, '', '#lab');
-    await act(async () => void window.dispatchEvent(new Event('hashchange')));
+    await go('#lab');
     expect(plate()).toBeNull();
+  });
+
+  test('does not come again when the reader is back before the first stage is over', async () => {
+    const { stage, end } = open({ calm: false });
+    await go('#portfolio');
+    await go('#check');
+    expect(plate()).toBeNull();
+    await stage('tip');
+    await end(tip(5010n));
+    expect(plate()).toBeNull();
+    expect(words('.said')?.dataset.ink).toBe('proven');
+  });
+
+  test('shows what is under it as it is now, also between two stages', async () => {
+    document.body.innerHTML = '<main><div class="sheet">old</div></main>';
+    const under = document.querySelector('.sheet')!;
+    const { reach, drop } = crossPage({ poster: () => {}, covered: () => {} });
+    reach(1);
+    await pass(100);
+    under.textContent = 'new';
+    await pass(100);
+    expect(plate()!.textContent).toBe('new');
+    drop();
+    document.body.innerHTML = '';
   });
 
   test('does not come without a network, and the page does not say that a check runs', async () => {
@@ -346,5 +374,41 @@ describe('the plate', () => {
     await act(async () => void window.dispatchEvent(new Event('hashchange')));
     expect(plate()).toBeNull();
     expect(words('.said')?.dataset.ink).toBe('proven');
+  });
+});
+
+describe('the way to another screen', () => {
+  /** What the number does on each way, after the first check is over. */
+  async function ways(calm: boolean, ...hashes: string[]) {
+    const { end } = open({ calm });
+    await end(tip(5010n));
+    await pass(2000);
+    const sides = watchSides();
+    const seen = [];
+    for (const hash of hashes) {
+      sides.length = 0;
+      await go(hash);
+      seen.push([...sides]);
+      await pass(2000);
+    }
+    return seen;
+  }
+
+  test('the number leaves to one side and comes back from the other', async () => {
+    const [there, back] = await ways(false, '#portfolio', '#check');
+    expect(new Set(there)).toEqual(new Set([1]));
+    expect(back!.at(-1)).toBe(-1);
+    expect(number()).toBe('5\u00a0010');
+    expect(document.querySelectorAll('.face svg, .leaving svg')).toHaveLength(1);
+  });
+
+  test.each<[string, boolean, ...string[]]>([
+    ['the same screen with another address', false, '#find-mine'],
+    ['a reader who wants less motion', true, '#portfolio', '#check'],
+  ])('there is none for %s', async (_, calm, ...hashes) => {
+    const seen = await ways(calm, ...hashes);
+    expect(seen.flat()).not.toHaveLength(0);
+    expect(new Set(seen.flat())).toEqual(new Set([0]));
+    expect(document.querySelector('.leaving, .fresh')).toBeNull();
   });
 });
