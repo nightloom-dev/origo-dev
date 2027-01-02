@@ -1,7 +1,7 @@
 // Public money: what the funds keep locked, what lies on the exchange, who finds the blocks, and whether the votes are real.
 //
 // There is no source for any of it yet, so nothing leads here: the data comes only from outside, and the word is in `HIDDEN`.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Outcome } from '../../contracts';
 import { Choice, ProofAction, Sheet, useNow, type NumberHandle, type SheetProps } from '../../ui';
@@ -44,6 +44,14 @@ export function VaultsScreen({ arg, data }: { arg: string; data: VaultsData }) {
   const tabs = TABS.filter(({ value }) => data[value]);
   const tab = tabs.find(({ value }) => value === arg) ?? tabs[0];
   const number = useRef<NumberHandle>(null);
+  /** Where the number of the picked tab comes from, until its answer is here. */
+  const side = useRef<NumberHandle['side']>(1);
+  const asked = tab !== undefined && !data[tab.value]?.answer;
+  useEffect(() => {
+    // The empty number of a tab that waits has used the side up, and the number itself has to come from there too.
+    if (!asked) side.current = 1;
+    else if (number.current) number.current.side = side.current;
+  }, [tab?.value, asked]);
   const [picked, pick] = useState({ tab: tab?.value, id: '', every: false });
   // Another tab is not another screen: the same sheet goes on, but what was chosen in the old table means nothing in the new one.
   if (picked.tab !== tab?.value) pick({ tab: tab?.value, id: '', every: false });
@@ -56,7 +64,8 @@ export function VaultsScreen({ arg, data }: { arg: string; data: VaultsData }) {
   };
   const go = (value: Tab) => {
     const at = (one: Tab) => tabs.findIndex((other) => other.value === one);
-    if (number.current) number.current.side = at(value) < at(tab.value) ? -1 : 1;
+    side.current = at(value) < at(tab.value) ? -1 : 1;
+    if (number.current) number.current.side = side.current;
     window.location.hash = value === 'funds' ? '#vaults' : `#vaults-${value}`;
   };
   const part = partOf(tab.value, data, now, every ? undefined : showAll);
