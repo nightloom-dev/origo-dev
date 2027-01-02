@@ -128,6 +128,18 @@ curl -i -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"paranoid_walletSend","params":[]}' http://localhost:8787/rpc    # 403
 ```
 
+## Record the answers for a site without a server
+
+With the relay running and synced, from the root of the repository:
+
+```bash
+python3 deploy/record.py
+```
+
+It asks `http://localhost` and writes `public/recorded/`: the tip, the last 2916 headers and the coins of a few miner
+addresses with their proofs, all of one block. Another relay or folder: `python3 deploy/record.py <address> <folder>`.
+It sends `GET` requests only and prints the first block of the recording, for the publisher of the checkpoint.
+
 ## Limits
 
 - 600 requests a minute from one IP address, then 429 with `Retry-After`.
