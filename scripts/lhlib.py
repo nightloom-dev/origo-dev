@@ -350,12 +350,18 @@ LEAK = (r"(?i:longhaul|\bAGENTS\.md|\bCLAUDE\.md|co-authored-by: *claude|generat
         r"|\bdeps\.allow\b")
 # released: the last published commit of main; public: what it became there; next: what is about to become public
 RELEASED = "+refs/longhaul/*:refs/longhaul/*"
+SLICE_MAX = 30  # merges in one public commit: more is not a slice, scripts/release asks to cut it with --at
 
 
-def unreleased():
-    """How many merges to main the public repository does not have."""
+def public_url():
+    """The public repository next to this one: the same host, the same way in."""
+    return re.sub(r"[^/:]+/[^/:]+/?$", f"{project_conf()[1]['public']}.git", git("remote", "get-url", "origin"))
+
+
+def unreleased(upto="origin/main"):
+    """How many merges to main, up to this one, the public repository does not have."""
     done = git("rev-parse", "-q", "--verify", "refs/longhaul/released")
-    return int(git("rev-list", "--count", "--first-parent", f"{done}..origin/main" if done else "origin/main") or 0)
+    return int(git("rev-list", "--count", "--first-parent", f"{done}..{upto}" if done else upto) or 0)
 
 
 def public_path(path, private):
