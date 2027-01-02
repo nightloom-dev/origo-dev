@@ -102,9 +102,19 @@ class Recording(unittest.TestCase):
             self.assertEqual({p["blockHash"] for p in answer["proofs"]} - {chain.tip()["hash"]}, set())
         # Nine segments do not fit one request.
         self.assertEqual(len(files[record.address(MINERS[0])]["proofs"]), 2)
-        # The attempt that lost its tip kept nothing. After the new block only the headers that could have been replaced are asked again.
+        # The attempt that lost its tip kept nothing. The next one looks for miners down to the first block.
+        # After the new block only the headers that could have been replaced are asked again.
         ranges = [path for path in chain.asked if path.startswith("/v1/headers?")]
-        self.assertEqual(ranges, ["/v1/headers?from=21&count=40"] * 2 + ["/v1/headers?from=43&count=19"])
+        asked = ["from=21&count=40", "from=21&count=40", "from=0&count=21", "from=43&count=19"]
+        self.assertEqual(ranges, ["/v1/headers?" + query for query in asked])
+
+    def test_miners_are_looked_for_below_the_recorded_headers(self):
+        chain = Chain(60)
+        server = serve(chain)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        chosen = record.choose(f"http://127.0.0.1:{server.server_port}", chain.headers[-1])
+        self.assertEqual(set(chosen), set(OWNED))
 
     def test_a_batch_holds_at_most_128_slots(self):
         self.assertEqual([len(batch) for batch in record.batches(range(300))], [128, 128, 44])

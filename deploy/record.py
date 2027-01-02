@@ -26,7 +26,8 @@ BATCH_SLOTS, BATCH_SEGMENTS, SEGMENT_SLOTS = 128, 8, 65_536
 # An address with more coins would take too much of the size limit.
 MAX_COINS = 64
 WITH_COINS = 6
-PROBES = 100
+# A day of blocks has only about a dozen miners, so the search goes on below it.
+PROBES = 300
 MAX_BYTES = 2_000_000
 BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 
@@ -111,11 +112,20 @@ def headers_to(relay, tip, count, held):
     return headers
 
 
+def miners(relay, headers):
+    """The miner of each block, from the newest of `headers` down to the first block of the chain."""
+    while headers:
+        for end in range(len(headers), 0, -HEADER_BYTES):
+            yield headers[end - HEADER_BYTES + 112 : end - HEADER_BYTES + 144]
+        first = height_of(headers)
+        count = min(PER_REQUEST, first)
+        headers = count and get(relay, f"/v1/headers?from={first - count}&count={count}")
+
+
 def choose(relay, headers):
-    """Addresses of the miners of the newest blocks: one with several coins, some with few and one without any."""
+    """Addresses of the latest miners: one with several coins, some with few and one without any."""
     several, some, empty, seen = [], [], [], set()
-    for end in range(len(headers), 0, -HEADER_BYTES):
-        miner = headers[end - HEADER_BYTES + 112 : end - HEADER_BYTES + 144]
+    for miner in miners(relay, headers):
         if miner in seen:
             continue
         seen.add(miner)
