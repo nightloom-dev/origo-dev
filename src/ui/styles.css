@@ -94,6 +94,8 @@ nav a::after, .act::after, .choice button::after { content: ''; position: absolu
 .sheet:has(.captions) > .note { padding-left: calc(var(--col) + var(--m)); }
 .fresh { animation: ink 220ms cubic-bezier(.45, 0, .2, 1); }
 @keyframes ink { from { font-weight: 100; } }
+.late { animation-delay: 100ms; animation-duration: 200ms; animation-fill-mode: backwards; }     /* after the number that was there */
+.fresh.long { animation: none; }                           /* its words would go from line to line while they get heavier */
 
 /* The room of the number stays as high as it was. Only what is drawn gets lower, so the table always follows it. */
 .hold { position: sticky; top: var(--stuck); z-index: 3; height: var(--h, 260px); margin-top: 30px; pointer-events: none; }
@@ -101,7 +103,9 @@ nav a::after, .act::after, .choice button::after { content: ''; position: absolu
 .face:disabled { cursor: default; }
 .face:focus-visible { outline-offset: -2px; }
 .big { position: relative; display: block; width: 100%; height: 100%; }
-.big svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; pointer-events: none; }
+.big svg, .leaving svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; pointer-events: none; }
+/* The number of the last screen goes, and this one has none. */
+.leaving { position: fixed; left: 0; right: 0; z-index: 3; background: var(--paper); box-shadow: 0 16px 0 var(--paper); pointer-events: none; overflow: clip; }
 
 .facts { display: grid; grid-template-columns: repeat(5, var(--col)); padding-top: 32px; }
 .facts > div { padding-left: var(--m); }

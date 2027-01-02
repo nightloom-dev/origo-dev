@@ -68,7 +68,8 @@ export class Big {
   side: 1 | -1 = 1;
   private apart = 0;                                       // how far the two plates are from each other
   private turn = 0;
-  private room = { x: 0, w: 1, h: 1, tall: 1 };
+  room: Readonly<Record<'x' | 'w' | 'h' | 'tall', number>> = { x: 0, w: 1, h: 1, tall: 1 };
+  held = false;                                            // on its way from another screen, whose sheet fits it in every frame
   private past = false;
   private faded = false;
   private soaking = false;
@@ -79,6 +80,8 @@ export class Big {
     this.el = svg('svg', { 'aria-hidden': 'true' }, svg('clipPath', { id }, this.edge),
       svg('g', { 'clip-path': `url(#${id})` }, this.olive), this.blue, this.deep);
   }
+
+  get empty() { return !this.cells.some(({ ink }) => ink.length); }
 
   // tall: the full height, when the number has already given some of it away
   fit(x: number, w: number, h: number, tall = h) {
@@ -114,9 +117,11 @@ export class Big {
   // behind. The new number comes with the next show().
   take(old: Big) {
     old.leave();                                           // whatever it was doing, it stops
-    this.cells = old.cells;
-    this.apart = old.apart;
-    old.cells = [];
+    if (old !== this) {
+      this.cells = old.cells;
+      this.apart = old.apart;
+      old.cells = [];
+    }
     for (const cell of this.cells) cell.ink = cell.ink.filter((l) => !l.y);
     if (this.apart) void this.rest(false);
   }
@@ -129,7 +134,7 @@ export class Big {
     this.wake?.();
     this.side = 1;
     const goal = proven || mine ? 1 : 0, olive = mine ? 0 : 1, first = this.cells.length - 1;
-    const none = !cells.length, bare = !this.cells.some(({ ink }) => ink.length);
+    const none = !cells.length, bare = this.empty;
     for (let i = 0; i < Math.max(cells.length, this.cells.length); i++) {
       const to = cells[i];
       let cell = this.cells[i];
