@@ -20,6 +20,8 @@ Limits: 600 requests a minute from one address; 16 slot proofs at the node and w
 30 seconds to send the headers of a request, after which the connection is closed, an idle one too;
 10 seconds for the body of `/rpc`, then 400; a node that is busy with a proof is asked again for 30 seconds, then 503.
 
+`deploy/record.py` records the answers of a running relay at one block, as files for a site without a server.
+
 ## Depends on
 
 contracts for the JSON of a slot proof; the vendored `noid_poseidon2b` to read an address.
