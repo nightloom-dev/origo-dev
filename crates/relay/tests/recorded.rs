@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 const CHAIN_INFO: &str = include_str!("../fixtures/chain-info.json");
 const SLOTS: &str = include_str!("../fixtures/slots-by-owner.json");
+const PROOF: &str = include_str!("../fixtures/slot-proof.json");
 const ABOUT: &str = include_str!("../fixtures/about.json");
 /// `headers.bin.gz` unpacked: the relay has nothing that reads gzip.
 const HEADERS: &[u8] = include_bytes!("../fixtures/headers.bin");
@@ -30,6 +31,10 @@ async fn start() -> String {
                 "paranoid_getSlotsByOwner" => {
                     assert_eq!(call["params"][0], parsed(ABOUT)["owner"]);
                     SLOTS.to_owned()
+                }
+                "paranoid_getSlotProof" => {
+                    assert_eq!(call["params"][0], parsed(ABOUT)["proof_indices"]);
+                    PROOF.to_owned()
                 }
                 "paranoid_getHeaderByHeight" => {
                     let index = call["params"][0].as_u64().unwrap() - first;
@@ -50,31 +55,59 @@ async fn get(url: String) -> Vec<u8> {
     body.to_vec()
 }
 
+/// Slots of the node as the relay writes them.
+fn coins(slots: &Value) -> Vec<Value> {
+    let slots = slots.as_array().unwrap().iter();
+    slots
+        .map(|slot| {
+            json!({
+                "slotIndex": slot["slot_index"],
+                "value": slot["value"].to_string(),
+                "creationId": slot["creation_id"].to_string(),
+                "owner": hex::encode(Address::parse(slot["owner"].as_str().unwrap()).unwrap().0),
+            })
+        })
+        .collect()
+}
+
 #[tokio::test]
 async fn the_recorded_coins_keep_their_numbers() {
     let owner = parsed(ABOUT)["owner"].as_str().unwrap().to_owned();
     let relay = start().await;
     let body = get(format!("{relay}/v1/owners/{owner}/slots")).await;
 
-    let key = hex::encode(Address::parse(&owner).unwrap().0);
-    let recorded = parsed(SLOTS);
-    let expected: Vec<Value> = recorded["result"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|slot| {
-            json!({
-                "slotIndex": slot["slot_index"],
-                "value": slot["value"].to_string(),
-                "creationId": slot["creation_id"].to_string(),
-                "owner": key,
-            })
-        })
-        .collect();
+    let expected = coins(&parsed(SLOTS)["result"]);
     assert_eq!(expected.len(), 7);
     assert_eq!(
         serde_json::from_slice::<Value>(&body).unwrap(),
         json!({ "slots": expected })
+    );
+}
+
+#[tokio::test]
+async fn the_recorded_proof_covers_every_coin_and_keeps_its_numbers() {
+    let about = parsed(ABOUT);
+    let indices = about["proof_indices"].as_array().unwrap().iter();
+    let indices: Vec<String> = indices.map(Value::to_string).collect();
+    let relay = start().await;
+    let body = get(format!(
+        "{relay}/v1/slot-proofs?indices={}",
+        indices.join(",")
+    ))
+    .await;
+
+    let proof = &parsed(PROOF)["result"];
+    let slots = coins(&proof["slots"]);
+    assert_eq!(slots, coins(&parsed(SLOTS)["result"]));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap(),
+        json!({
+            "height": proof["height"].to_string(),
+            "blockHash": parsed(CHAIN_INFO)["result"]["best_hash"],
+            "logSlots": proof["log_slots"],
+            "slots": slots,
+            "siblings": proof["siblings"],
+        })
     );
 }
 
