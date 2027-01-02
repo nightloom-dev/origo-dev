@@ -5,9 +5,9 @@
 // The thickness of the ultramarine is the share of the number that is checked. At the edge of the stroke all of it is.
 // The same numerals, small, stand in the rows of the tables.
 
-import { across, type Cell, cut, stems, whole } from './cut';
+import { across, type Cell, cut, GAP, stems, whole } from './cut';
 import { digit, inked, moved } from './digits';
-import { calm, clamp, DROP, LEAVE, mix, part, play, QUICK, stop, SWELL } from './motion';
+import { calm, clamp, DROP, due, mix, move, part, play, QUICK, STAGE, stop, SWELL } from './motion';
 
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string | number> = {}, ...children: Element[]) => {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -22,14 +22,30 @@ function printed(c: string, w: number, h: number, k: number, x: number, y: numbe
   return moved(d, x + dx, y + dy);
 }
 
+/** A share s of the width of a cell. x and w: where it is on the page. */
+interface Lane { s: number; from: number; to: number; x: number; w: number }
+const lane = (s: number): Lane => ({ s, from: s, to: s, x: 0, w: 0 });
+
 /** One printed digit. size: how much of it is there, olive: 1 if the server said it, wet: its share of ultramarine. */
 interface Ink {
-  c: string; size: number; from: number; to: number; olive: number; wet: number; goal: number; y: number;
+  c: string; lane: Lane; size: number; from: number; to: number; olive: number; wet: number; goal: number; y: number;
   past?: boolean;                                          // it was falling in front of the captions when it was replaced
   lie?: boolean;
   met?: boolean;                                           // the device found the same digit in a false number
 }
-interface Place { w: number; g: number; from: [number, number]; to: [number, number]; ink: Ink[] }
+interface Place { w: number; g: number; from: [number, number]; to: [number, number]; lanes: Lane[]; ink: Ink[] }
+
+// A cell belongs to one digit. While another one presses it out, each has a lane of its own there, and between two lanes
+// is the same air as between two digits.
+function divide(lanes: Lane[], x: number, w: number) {
+  const air = lanes.map(({ s }, i) => (i ? GAP * w * Math.min(1, 8 * s, 8 * lanes[i - 1]!.s) : 0));
+  const free = w - air.reduce((a, b) => a + b, 0);
+  lanes.forEach((one, i) => {
+    one.x = x + air[i]!;
+    one.w = one.s * free;
+    x = one.x + one.w;
+  });
+}
 
 export interface Show {
   /** The device has checked it before. */
@@ -48,12 +64,14 @@ export class Big {
   private deep = svg('path', { class: 'olive' });          // digits that fell in front of the captions
   private edge = svg('rect', { x: 0, y: -400, width: 9999 });
   private cells: Place[] = [];                             // from the right
+  /** The next number comes from the right, or from the left: -1. */
+  side: 1 | -1 = 1;
   private apart = 0;                                       // how far the two plates are from each other
   private turn = 0;
   private room = { x: 0, w: 1, h: 1, tall: 1 };
   private past = false;
   private faded = false;
-  private soaking = 0;
+  private soaking = false;
   private wake?: () => void;
 
   constructor() {
@@ -69,20 +87,22 @@ export class Big {
     this.draw();
   }
 
-  private draw() {
+  private draw() { due(this); }
+  print() {
     const { x, w: room, h: H, tall } = this.room, W = across(this.cells, room, tall);
-    let olive = '', blue = '', deep = '', at = x + W;
+    let olive = '', blue = '', deep = '', left = x + W;
     this.cells.forEach((cell, i) => {
-      const w = cell.w * W;
-      at -= cell.g * W + w;
-      if (w < .6 || H < 1) return;
+      const wide = cell.w * W;
+      left -= cell.g * W + wide;
+      if (wide < .6 || H < 1) return;
+      divide(cell.lanes, left, wide);
       for (const l of cell.ink) {
+        const [at, w] = l.y ? [left, wide] : [l.lane.x, l.lane.w];   // what has fallen is not pressed any more
         const o = l.size * l.olive, b = l.size * l.wet, y = l.y * H;
-        if (o > .012) {
-          const d = printed(l.c, w, H, o, at - this.apart / 2, y);
-          if (l.y && (l.to ? this.past && i === this.cells.length - 1 : l.past)) deep += d; else olive += d;
-        }
-        if (b > .012) blue += printed(l.c, w, H, b, at + this.apart / 2, y);
+        if (w < .6) continue;
+        const d = o > .012 ? printed(l.c, w, H, o, at - this.apart / 2, y) : '';
+        if (l.y && (l.to ? this.past && i === this.cells.length - 1 : l.past)) deep += d; else olive += d;
+        if (b > .012) blue += d && o === b && !this.apart ? d : printed(l.c, w, H, b, at + this.apart / 2, y);
       }
     });
     this.olive.setAttribute('d', olive);
@@ -90,16 +110,33 @@ export class Big {
     this.deep.setAttribute('d', deep);
   }
 
-  // Another number takes this place. Nothing travels: the digits share one room, so some can only grow while the others
-  // give way. An old digit gives its ink back, the new one takes it.
+  // The number of the screen before goes on here, just as it stands at this moment. Only what fell out of it stays
+  // behind. The new number comes with the next show().
+  take(old: Big) {
+    old.leave();                                           // whatever it was doing, it stops
+    this.cells = old.cells;
+    this.apart = old.apart;
+    old.cells = [];
+    for (const cell of this.cells) cell.ink = cell.ink.filter((l) => !l.y);
+    if (this.apart) void this.rest(false);
+  }
+
+  // Another number takes this place. A digit that both of them have stays where it is. Every other one is pressed out of
+  // its cell: the new digit comes in from the side, and the old one gets narrower until nothing is left of it. No cells:
+  // the number goes, and nothing comes.
   show(cells: Cell[], { proven = false, keep = false, mine = false, ms = 280 }: Show = {}): Promise<boolean> {
-    const turn = ++this.turn;
+    const turn = ++this.turn, { side } = this;
     this.wake?.();
-    const goal = proven || mine ? 1 : 0, first = this.cells.length - 1;
+    this.side = 1;
+    const goal = proven || mine ? 1 : 0, olive = mine ? 0 : 1, first = this.cells.length - 1;
+    const none = !cells.length, bare = !this.cells.some(({ ink }) => ink.length);
     for (let i = 0; i < Math.max(cells.length, this.cells.length); i++) {
-      const to = cells[i], cell = this.cells[i] ??= { w: 0, g: 0, from: [0, 0], to: [0, 0], ink: [] };
+      const to = cells[i];
+      let cell = this.cells[i];
+      if (!cell?.w) cell = this.cells[i] = { w: 0, g: 0, from: [0, 0], to: [0, 0], lanes: [lane(1)], ink: [] };
+      if (bare && to) [cell.w, cell.g] = [to.w, to.g];     // nothing stood here, so nothing has to make room
       cell.from = [cell.w, cell.g];
-      cell.to = to ? [to.w, to.g] : [0, 0];
+      cell.to = to ? [to.w, to.g] : none ? cell.from : [0, 0];
       for (const l of cell.ink) {
         l.past = l.to ? this.past && i === first : l.past;
         l.from = l.size;
@@ -107,27 +144,37 @@ export class Big {
         l.goal = l.wet;
         l.met = false;
       }
-      if (!to?.c) continue;
-      const olive = mine ? 0 : 1, same = cell.ink.find((l) => l.c === to.c && !l.y && l.olive === olive);
+      const same = to?.c ? cell.ink.find((l) => l.c === to.c && !l.y && l.olive === olive) : undefined;
+      let own = same?.lane ?? (cell.w ? undefined : cell.lanes[0]);   // a new cell grows together with its digit
+      if (!own && (to || none)) {
+        own = lane(0);
+        if (side > 0) cell.lanes.push(own); else cell.lanes.unshift(own);
+      }
+      for (const other of cell.lanes) [other.from, other.to] = [other.s, own ? +(other === own) : other.s];
       if (same) {
         same.to = 1;
         same.lie = false;
         if (!keep) same.goal = goal;
-      } else cell.ink.push({ c: to.c, size: 0, from: 0, to: 1, olive, wet: goal, goal, y: 0 });
+      } else if (to?.c && own) cell.ink.push({ c: to.c, lane: own, size: 1, from: 1, to: 1, olive, wet: goal, goal, y: 0 });
     }
     const done = play(this, ms, (t) => {
-      const e = LEAVE(t), out = 1 - SWELL(part(t, 0, .5)), back = SWELL(part(t, .35, 1));
+      const e = STAGE(t), back = SWELL(t), out = 1 - SWELL(part(t, 0, .5));
       for (const cell of this.cells) {
         cell.w = mix(cell.from[0], cell.to[0], e);
         cell.g = mix(cell.from[1], cell.to[1], e);
-        for (const l of cell.ink) l.size = l.to ? mix(l.from, 1, back) : l.from * out;
+        for (const one of cell.lanes) one.s = mix(one.from, one.to, e);
+        // A fallen digit gives its ink back where it lies.
+        for (const l of cell.ink) l.size = l.to ? mix(l.from, 1, back) : l.y ? l.from * out : l.from;
       }
       this.draw();
     }).then((whole) => {
       if (!whole || turn !== this.turn) return false;     // another number may come before this answer does
+      // The last frame has already printed it so: what is dropped here has no width and no ink any more.
       this.cells.length = cells.length;
-      for (const cell of this.cells) cell.ink = cell.ink.filter((l) => l.to);
-      this.draw();
+      for (const cell of this.cells) {
+        cell.ink = cell.ink.filter((l) => l.to);
+        cell.lanes = cell.lanes.filter(({ s }) => s);
+      }
       return true;
     });
     this.soak();
@@ -142,7 +189,8 @@ export class Big {
   private soak() {
     if (this.soaking) return;
     let last: number | undefined;
-    const step = (now: number) => {
+    this.soaking = true;
+    move(this.blue, (now) => {
       const dt = last ? Math.min(50, now - last) : 16;
       let busy = false;
       last = now;
@@ -153,9 +201,8 @@ export class Big {
         busy ||= l.wet !== l.goal;
       }
       this.draw();
-      this.soaking = busy ? requestAnimationFrame(step) : 0;
-    };
-    this.soaking = requestAnimationFrame(step);
+      return busy;
+    }, () => { this.soaking = false; });
   }
 
   // The server said one number, the device found another one. Ink comes from the right and stops at every false digit:
@@ -184,8 +231,10 @@ export class Big {
     const wrong = this.cells.flatMap((cell) => cell.ink.filter((l) => l.lie)), found: Ink[] = [];
     b.forEach(({ c }, i) => {
       if (a[i]?.c === c) return;
-      const l: Ink = { c, size: 0, from: 0, to: 1, olive: 0, wet: 1, goal: 1, y: 0 };
-      this.cells[i]?.ink.push(l);
+      const cell = this.cells[i], own = cell?.lanes[0];
+      if (!own) return;
+      const l: Ink = { c, lane: own, size: 0, from: 0, to: 1, olive: 0, wet: 1, goal: 1, y: 0 };
+      cell.ink.push(l);
       found.push(l);
     });
     await play(this, 420, (t) => {
@@ -238,8 +287,7 @@ export class Big {
     this.wake?.();
     stop(this);
     stop(this.olive);
-    cancelAnimationFrame(this.soaking);
-    this.soaking = 0;
+    stop(this.blue);
   }
 }
 

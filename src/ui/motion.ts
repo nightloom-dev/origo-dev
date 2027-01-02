@@ -20,9 +20,9 @@ export function curve(x1: number, y1: number, x2: number, y2: number) {
     return at(y1, y2, lo);
   };
 }
-/** A stage of the check is done. */
+/** A stage of the check is done, one digit presses another out. */
 export const STAGE = curve(0.35, 0, 0.1, 1);
-/** The whole plate goes, another screen comes. */
+/** The whole plate goes. */
 export const LEAVE = curve(0.65, 0, 0.25, 1);
 /** Two letters become one. */
 export const MERGE = curve(0.6, 0, 0.25, 1);
@@ -37,38 +37,94 @@ export const DROP = curve(0.333, 0, 0.667, 0.333);
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-const running = new WeakMap<object, (whole: boolean) => void>();
+interface Motion {
+  /** Called on every frame until it answers false. */
+  step: (now: number) => boolean;
+  /** true: it came to its end, false: it was stopped, replaced or failed. */
+  end: (whole: boolean) => void;
+}
+interface Printed {
+  print: () => void;
+}
+
+// Everything moves in one common frame. What several motions change in it is printed once, when all of them are done.
+const moving = new Map<object, Motion>();
+const stale = new Set<Printed>();
+let beat = 0;
+let inside = false;
+
+// One motion that fails does not stop the others.
+function safely<T>(run: () => T): T | undefined {
+  try {
+    return run();
+  } catch (error) {
+    reportError(error);
+    return undefined;
+  }
+}
+
+function wake() {
+  if (moving.size) beat ||= requestAnimationFrame(frame);
+}
+
+function frame(now: number) {
+  beat = 0;
+  inside = true;
+  for (const [key, it] of [...moving]) {
+    if (moving.get(key) !== it) continue;                  // something else took its place a moment ago
+    const more = safely(() => it.step(now));
+    if (more || moving.get(key) !== it) continue;
+    moving.delete(key);
+    safely(() => it.end(more === false));
+  }
+  inside = false;
+  for (const it of stale) safely(() => it.print());
+  stale.clear();
+  wake();
+}
+
+/** Prints it at the end of this frame, once for all motions that change it. Outside of a frame: at once. */
+export function due(it: Printed) {
+  if (inside) stale.add(it);
+  else it.print();
+}
+
+/** Calls step on every frame until it answers false. A new call with the same key takes the place of the old one. */
+export function move(key: object, step: Motion['step'], end: Motion['end'] = () => {}) {
+  const old = moving.get(key);
+  moving.set(key, { step, end });
+  wake();
+  old?.end(false);
+}
 
 /** Ends the motion of this key where it is. Its play() answers false. */
-export const stop = (key: object) => running.get(key)?.(false);
+export function stop(key: object) {
+  const old = moving.get(key);
+  if (!old) return;
+  moving.delete(key);
+  if (!moving.size) {
+    cancelAnimationFrame(beat);
+    beat = 0;
+  }
+  old.end(false);
+}
 
 /**
  * Calls draw with 0…1 on every frame. A new call with the same key takes over where the old one stopped.
  * Answers true when it came to its end, false when something else took its place.
  */
 export function play(key: object, ms: number, draw: (t: number) => void): Promise<boolean> {
-  stop(key);
   return new Promise((done) => {
-    let id = 0;
-    let start: number | undefined;
-    const end = (whole: boolean) => {
-      cancelAnimationFrame(id);
-      running.delete(key);
-      done(whole);
-    };
-    running.set(key, end);
     if (calm() || ms <= 0) {
+      stop(key);
       draw(1);
-      return end(true);
+      return done(true);
     }
-    const frame = (now: number) => {
-      start ??= now;
-      const t = clamp((now - start) / ms);
+    let start: number | undefined;
+    move(key, (now) => {
+      const t = clamp((now - (start ??= now)) / ms);
       draw(t);
-      if (running.get(key) !== end) return;
-      if (t < 1) id = requestAnimationFrame(frame);
-      else end(true);
-    };
-    id = requestAnimationFrame(frame);
+      return t < 1;
+    }, done);
   });
 }

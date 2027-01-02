@@ -1,6 +1,8 @@
 // How a number is cut for the room it has. The numerals themselves are in digits.ts.
 
-const GAP = .06, THOUSAND = .25;                           // in widths of a digit
+// In widths of a digit.
+export const GAP = .06;
+const THOUSAND = .25;
 
 /** The place of a digit: c is the digit, w its width and g the gap behind it, both as shares of the whole room. */
 export interface Cell { c: string; w: number; g: number }

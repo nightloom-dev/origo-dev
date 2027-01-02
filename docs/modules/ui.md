@@ -1,8 +1,8 @@
 # Module ui
 
-- Owner: naezo (see OWNERS)
+- Owner: naezo
 - Paths: `src/ui/`; tests next to the code, of the styles in `tests/ui/`
-- Contracts: types in `src/contracts`
+- Depends only on types in `src/contracts`
 - Related ADRs: ADR-0006, ADR-0009, ADR-0010
 
 ## Purpose
@@ -11,14 +11,14 @@ The base of all pages.
 
 ## Public API
 
-React modules import `src/ui`. The landing page has no React and imports `digits`, `cut`, `motion`, `format` and `readInput`
-directly: they must not import React.
+React modules import `src/ui`. The landing page imports `digits`, `cut`, `motion`, `format` and `readInput` directly: they must
+not import React.
 
 | Part | What it is |
 | --- | --- |
 | `inks.css` | font, five inks, bare links, buttons and fields; the landing page takes only this file |
 | `styles.css`, font | inks, type and grid as CSS variables; Archivo with its license in `public/fonts/` |
-| `digits`, `cut`, `depth`, `motion` | plain TypeScript: digits, clipping, easing, timing |
+| `digits`, `cut`, `depth`, `motion` | plain TypeScript: digits, cells, easing, the frame |
 | `BigNumber`, `SmallNumber` | React wrappers around the drawn number |
 | `inkOf(status)` | the ink of a status; black only for `verified` |
 | `Words`, `Action`, `CopyAction`, `Choice`, `Field`, `Track` | sentences and controls |
@@ -42,14 +42,17 @@ directly: they must not import React.
   page draws the middle of the stroke, see `digits.test.ts`.
 - `sure`, `share`, `words`: what a balance says about itself, from the choice (labels in `DEPTH`), the share of the state
   that is read and its size.
-- `drawn.json`: the original drawing. Changes only with the design.
+- `drawn.json`: the original drawing.
 
 ### Numbers
 
 `num.ts` holds the drawing and the motion, `number.tsx` the React side. React never redraws the inside.
+All motions share one frame, and `due` prints once at its end.
 
-- `BigNumber` fills its box: give the box a height, the margin is `--m`. One per screen.
-  - `number`: a whole number as text. Anything else (`1.5`, `15 NOID`) throws; the exact amount belongs to the facts.
+- `Big.show`: shared digits stay, a new one presses the old one out, from the right or, with `side = -1`, from the left. No cells:
+  the number goes. `take(old)` before it: go on from the last screen's number.
+- `BigNumber` fills its box: give the box a height, the margin is `--m`.
+  - `number`: a whole number as text. Anything else (`1.5`, `15 NOID`) throws.
     `label`: words for a screen reader.
   - Several numbers in one line: `number={shares([{ text, share }], gap)}` with a `label`.
   - `proven`: the only way to black. `share` (0…1): the part that is checked so far; it stops short of black.
@@ -63,7 +66,7 @@ directly: they must not import React.
 
 ### Sentences and controls
 
-- `Words` gets the sentences and their inks. A line without room breaks elsewhere.
+- `Words` gets the sentences and their inks.
 - `Action` is a link with `href`, else a button. `run` throws `{ said: 'why' }` on failure, and the button says it.
 - `Choice` is controlled by `value`.
 - `Field` gives `ref` and every other prop to its input. Errors go beside it. `onSecret` takes
@@ -79,7 +82,7 @@ directly: they must not import React.
 - `said` and `proven` are heights. The letters of `Mark` join when `proven` comes, so pass `null` while the first check is on the
   screen.
 - An address goes to `#address-…` by itself. Files, also pasted as text, go to `open(bytes)`, never into the page
-  address. It opens the screen or says why not.
+  address.
 - `search`: `ask(text)` from the page address, `invite(over)` for a held file, `read(file)` for a dropped one.
 
 ### Sheet
@@ -87,7 +90,7 @@ directly: they must not import React.
 A screen is one `Sheet` in its `main` and hands over data only: see `sheet.example.tsx`.
 
 - `said`, `found`: the two sentences, `\n` at a pause. They are black when `big.proven`, else olive and ultramarine; `saidInk` and
-  `foundInk` say otherwise, as for a forged number (`found` is `proven`). `note`, `noteInk`: one more sentence.
+  `foundInk` say otherwise. `note`, `noteInk`: one more sentence.
 - `big`: the props of `BigNumber` that are words (`number`, `proven`, `share`, `truth`, …). Without it there is no number.
 - `stale`: the server does not answer or is behind. The number, the rows and the default inks of the sentences lose their black.
   Inks you give (sentences, facts, cells, proof lines) stay: give `server` then.
@@ -112,13 +115,9 @@ Both give `null` unless every verdict is `verified`, and never print `says` or `
 the sum and no number is drawn. `savedPage(result, file?)` has no script and no check, so its words stay olive; `file` is
 a link in it. Call `prepare()` early: without its font saving offline throws.
 
-## Depends on
-
-src/contracts.
-
 ## Notes for the worker
 
-- The source is `docs/spec/sources/design/app/`, the rules in `rules/` beside it. Carry it over nearly verbatim.
+- The source is `docs/spec/sources/design/app/`, the rules in `rules/` beside it. Numbers move in a newer way.
 - No checks. No requests but our own font for the saved page. "Verified" and black are only for the status `verified`.
 - Every sentence about the whole chain depends on `trust.kind`.
 - Reduced motion shows the last frame.
